@@ -4,6 +4,124 @@ const API_URL = "https://pokeapi.co/api/v2";
 const PAGE_SIZE = 24;
 const MAX_POKEMON = 1025;
 
+const BATTLE_MODEL = {
+  statsWeight: 0.4,
+  typeWeight: 0.3,
+  abilityWeight: 0.15,
+  speedWeight: 0.1,
+  coverageWeight: 0.05,
+  assumedLevel: 50
+};
+
+const MEGA_FORM_MARKERS = [
+  "mega",
+  "mega-x",
+  "mega-y",
+  "primal"
+];
+
+const TYPE_EFFECTIVENESS_CACHE = new Map();
+const SPECIES_VARIETIES_CACHE = new Map();
+
+const ABILITY_MATCHUP_BONUSES = {
+  "levitate": {
+    immuneTo: ["ground"],
+    score: 14,
+    reason: "Levitate grants immunity to Ground-type attacks."
+  },
+  "flash-fire": {
+    immuneTo: ["fire"],
+    score: 14,
+    reason: "Flash Fire grants immunity to Fire-type attacks and can strengthen Fire moves."
+  },
+  "water-absorb": {
+    immuneTo: ["water"],
+    score: 14,
+    reason: "Water Absorb blocks Water-type attacks and can restore HP."
+  },
+  "volt-absorb": {
+    immuneTo: ["electric"],
+    score: 14,
+    reason: "Volt Absorb blocks Electric-type attacks and can restore HP."
+  },
+  "lightning-rod": {
+    immuneTo: ["electric"],
+    score: 14,
+    reason: "Lightning Rod redirects and blocks Electric-type attacks."
+  },
+  "motor-drive": {
+    immuneTo: ["electric"],
+    score: 14,
+    reason: "Motor Drive blocks Electric-type attacks and raises Speed."
+  },
+  "sap-sipper": {
+    immuneTo: ["grass"],
+    score: 14,
+    reason: "Sap Sipper blocks Grass-type attacks and raises Attack."
+  },
+  "storm-drain": {
+    immuneTo: ["water"],
+    score: 14,
+    reason: "Storm Drain blocks Water-type attacks and raises Special Attack."
+  },
+  "dry-skin": {
+    immuneTo: ["water"],
+    weakTo: ["fire"],
+    score: 10,
+    reason: "Dry Skin absorbs Water attacks but increases vulnerability to Fire."
+  },
+  "thick-fat": {
+    resists: ["fire", "ice"],
+    score: 8,
+    reason: "Thick Fat reduces damage from Fire- and Ice-type attacks."
+  },
+  "wonder-guard": {
+    special: "wonder-guard",
+    score: 20,
+    reason: "Wonder Guard blocks direct attacks that are not super effective."
+  },
+  "multiscale": {
+    special: "multiscale",
+    score: 8,
+    reason: "Multiscale reduces damage while the Pokémon is at full HP."
+  },
+  "intimidate": {
+    special: "intimidate",
+    score: 8,
+    reason: "Intimidate lowers the opponent’s physical Attack on entry."
+  },
+  "huge-power": {
+    special: "physical-power",
+    score: 18,
+    reason: "Huge Power doubles the Pokémon’s effective physical Attack."
+  },
+  "pure-power": {
+    special: "physical-power",
+    score: 18,
+    reason: "Pure Power doubles the Pokémon’s effective physical Attack."
+  },
+  "speed-boost": {
+    special: "speed-boost",
+    score: 10,
+    reason: "Speed Boost can improve turn order after every turn."
+  },
+  "protean": {
+    special: "adaptive-type",
+    score: 9,
+    reason: "Protean can change typing to match the selected move."
+  },
+  "libero": {
+    special: "adaptive-type",
+    score: 9,
+    reason: "Libero can change typing to match the selected move."
+  },
+  "adaptability": {
+    special: "strong-stab",
+    score: 8,
+    reason: "Adaptability increases the damage bonus from same-type moves."
+  }
+};
+
 const TYPE_COLORS = {
   normal: "#9099a1",
   fire: "#ff6b4a",
@@ -49,6 +167,8 @@ const state = {
   view: "all",
   favourites: new Set(readStorage("pokefinder-favourites", [])),
   compare: [],
+  battleForms: new Map(),
+  battleAnalysis: null,
   loading: false
 };
 
@@ -565,7 +685,9 @@ function resetFilters() {
 }
 
 function getFilteredPokemon() {
-  let results = [...state.pokemon];
+  let results = state.pokemon.filter(
+    pokemon => pokemon.id <= MAX_POKEMON
+  );
 
   if (state.search) {
     results = results.filter(
@@ -767,14 +889,17 @@ function renderActiveFilter() {
 
 async function loadMore() {
   const filtered = getFilteredPokemon();
+  const loadedDexPokemon = state.pokemon.filter(
+    pokemon => pokemon.id <= MAX_POKEMON
+  );
 
   if (
     state.generation === "all" &&
     !state.search &&
     state.displayed >= filtered.length &&
-    state.pokemon.length < MAX_POKEMON
+    loadedDexPokemon.length < MAX_POKEMON
   ) {
-    const loadedIds = state.pokemon.map(pokemon => pokemon.id);
+    const loadedIds = loadedDexPokemon.map(pokemon => pokemon.id);
     const highestLoadedId = loadedIds.length
       ? Math.max(...loadedIds)
       : 0;
@@ -912,6 +1037,12 @@ async function showPokemonDetails(identifier) {
   try {
     const pokemon = await getPokemon(identifier);
     const species = await fetchJSON(pokemon.species.url);
+    const varieties = await getSpeciesVarieties(pokemon);
+    const specialForms = getBattleEligibleForms(varieties).filter(
+      form =>
+        form.name !== pokemon.name &&
+        isMegaOrPrimalForm(form)
+    );
 
     let evolution = [];
 
@@ -1042,6 +1173,49 @@ async function showPokemonDetails(identifier) {
           </div>
 
           ${
+            specialForms.length
+              ? `
+                <h3>Mega and Primal forms</h3>
+
+                <div class="mega-form-list">
+                  ${specialForms
+                    .map(
+                      form => `
+                        <button
+                          class="mega-form-card"
+                          data-special-form="${escapeHTML(form.name)}"
+                          type="button"
+                        >
+                          <span class="mega-form-card__badge">
+                            ${
+                              form.name.includes("primal")
+                                ? "Primal"
+                                : "Mega"
+                            }
+                          </span>
+
+                          <img
+                            src="${getArtwork(form)}"
+                            alt="${escapeHTML(formatName(form.name))}"
+                          >
+
+                          <strong>
+                            ${escapeHTML(formatName(form.name))}
+                          </strong>
+
+                          <span>
+                            BST ${getStatTotal(form)}
+                          </span>
+                        </button>
+                      `
+                    )
+                    .join("")}
+                </div>
+              `
+              : ""
+          }
+
+          ${
             evolution.length
               ? `
                 <h3>Evolution chain</h3>
@@ -1096,6 +1270,14 @@ async function showPokemonDetails(identifier) {
           state.favourites.has(pokemon.id)
             ? "Remove favourite"
             : "Add to favourites";
+      });
+
+    elements.dialogContent
+      .querySelectorAll("[data-special-form]")
+      .forEach(button => {
+        button.addEventListener("click", () => {
+          showPokemonDetails(button.dataset.specialForm);
+        });
       });
 
     elements.dialogContent
@@ -1264,6 +1446,7 @@ function showOneVsOneSelector(selectedPokemon = null) {
     </div>
   `;
 
+  state.battleAnalysis = null;
   openDialog(elements.compareDialog);
 
   const form = elements.compareContent.querySelector(
@@ -1448,7 +1631,618 @@ function selectOneVsOnePokemon(
   }
 }
 
-function showComparison() {
+async function getTypeData(typeName) {
+  if (TYPE_EFFECTIVENESS_CACHE.has(typeName)) {
+    return TYPE_EFFECTIVENESS_CACHE.get(typeName);
+  }
+
+  const data = await fetchJSON(`${API_URL}/type/${typeName}`);
+  TYPE_EFFECTIVENESS_CACHE.set(typeName, data);
+
+  return data;
+}
+
+async function getSpeciesVarieties(pokemon) {
+  const speciesId = pokemon.species?.url || pokemon.id;
+
+  if (SPECIES_VARIETIES_CACHE.has(speciesId)) {
+    return SPECIES_VARIETIES_CACHE.get(speciesId);
+  }
+
+  const species = await fetchJSON(pokemon.species.url);
+
+  const varieties = await Promise.all(
+    species.varieties.map(async variety => {
+      try {
+        return await getPokemon(variety.pokemon.name);
+      } catch (error) {
+        console.warn(
+          `Could not load form ${variety.pokemon.name}`,
+          error
+        );
+
+        return null;
+      }
+    })
+  );
+
+  const validVarieties = varieties
+    .filter(Boolean)
+    .sort((first, second) => {
+      if (first.name === pokemon.name) return -1;
+      if (second.name === pokemon.name) return 1;
+      return first.name.localeCompare(second.name);
+    });
+
+  SPECIES_VARIETIES_CACHE.set(speciesId, validVarieties);
+
+  return validVarieties;
+}
+
+function isMegaOrPrimalForm(pokemon) {
+  const name = pokemon.name.toLowerCase();
+
+  return MEGA_FORM_MARKERS.some(marker =>
+    name.includes(`-${marker}`)
+  );
+}
+
+function getBattleEligibleForms(varieties) {
+  const defaultForms = varieties.filter(pokemon =>
+    !pokemon.name.includes("-gmax")
+  );
+
+  return defaultForms.filter(pokemon => {
+    const name = pokemon.name;
+
+    const blockedForms = [
+      "-totem",
+      "-starter",
+      "-cap",
+      "-cosplay",
+      "-belle",
+      "-pop-star",
+      "-phd",
+      "-libre",
+      "-original"
+    ];
+
+    return !blockedForms.some(marker => name.includes(marker));
+  });
+}
+
+function getSelectedBattleForm(originalPokemon) {
+  const selectedName = state.battleForms.get(originalPokemon.id);
+
+  if (!selectedName) {
+    return originalPokemon;
+  }
+
+  return (
+    state.pokemon.find(pokemon => pokemon.name === selectedName) ||
+    originalPokemon
+  );
+}
+
+function getDefendingTypeNames(pokemon) {
+  return pokemon.types.map(entry => entry.type.name);
+}
+
+function getAttackingTypeNames(pokemon) {
+  return pokemon.types.map(entry => entry.type.name);
+}
+
+async function calculateTypeMultiplier(
+  attackingType,
+  defendingPokemon
+) {
+  const typeData = await getTypeData(attackingType);
+  const defendingTypes = getDefendingTypeNames(defendingPokemon);
+
+  let multiplier = 1;
+
+  defendingTypes.forEach(defendingType => {
+    const relations = typeData.damage_relations;
+
+    if (
+      relations.double_damage_to.some(
+        type => type.name === defendingType
+      )
+    ) {
+      multiplier *= 2;
+    }
+
+    if (
+      relations.half_damage_to.some(
+        type => type.name === defendingType
+      )
+    ) {
+      multiplier *= 0.5;
+    }
+
+    if (
+      relations.no_damage_to.some(
+        type => type.name === defendingType
+      )
+    ) {
+      multiplier = 0;
+    }
+  });
+
+  return multiplier;
+}
+
+async function calculateBestSTABMatchup(attacker, defender) {
+  const attackingTypes = getAttackingTypeNames(attacker);
+
+  const results = await Promise.all(
+    attackingTypes.map(async type => ({
+      type,
+      multiplier: await calculateTypeMultiplier(
+        type,
+        defender
+      )
+    }))
+  );
+
+  return results.sort(
+    (first, second) => second.multiplier - first.multiplier
+  )[0];
+}
+
+function getAbilityNames(pokemon) {
+  return pokemon.abilities.map(entry => entry.ability.name);
+}
+
+function analyseAbilities(attacker, defender) {
+  const attackerAbilities = getAbilityNames(attacker);
+  const defenderAbilities = getAbilityNames(defender);
+  const attackerTypes = getAttackingTypeNames(attacker);
+
+  let attackerBonus = 0;
+  let defenderBonus = 0;
+
+  const attackerReasons = [];
+  const defenderReasons = [];
+
+  attackerAbilities.forEach(abilityName => {
+    const ability = ABILITY_MATCHUP_BONUSES[abilityName];
+
+    if (!ability) return;
+
+    let relevant = false;
+
+    if (
+      ability.special ||
+      ability.resists ||
+      ability.immuneTo
+    ) {
+      relevant = true;
+    }
+
+    if (relevant) {
+      attackerBonus += ability.score;
+      attackerReasons.push({
+        ability: formatName(abilityName),
+        reason: ability.reason
+      });
+    }
+  });
+
+  defenderAbilities.forEach(abilityName => {
+    const ability = ABILITY_MATCHUP_BONUSES[abilityName];
+
+    if (!ability) return;
+
+    const blocksAttackingType =
+      ability.immuneTo?.some(type =>
+        attackerTypes.includes(type)
+      );
+
+    const resistsAttackingType =
+      ability.resists?.some(type =>
+        attackerTypes.includes(type)
+      );
+
+    if (blocksAttackingType) {
+      defenderBonus += ability.score;
+      defenderReasons.push({
+        ability: formatName(abilityName),
+        reason: ability.reason
+      });
+    } else if (resistsAttackingType) {
+      defenderBonus += ability.score;
+      defenderReasons.push({
+        ability: formatName(abilityName),
+        reason: ability.reason
+      });
+    } else if (ability.special) {
+      defenderBonus += ability.score;
+      defenderReasons.push({
+        ability: formatName(abilityName),
+        reason: ability.reason
+      });
+    }
+  });
+
+  return {
+    attackerBonus,
+    defenderBonus,
+    attackerReasons,
+    defenderReasons
+  };
+}
+
+async function analyseMoveCoverage(attacker, defender) {
+  const defendingTypes = getDefendingTypeNames(defender);
+  const sampledMoves = attacker.moves.slice(0, 80);
+
+  const moveDetails = await Promise.all(
+    sampledMoves.map(async moveEntry => {
+      try {
+        return await fetchJSON(moveEntry.move.url);
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const usefulMoves = moveDetails
+    .filter(move => {
+      if (!move || !move.power || !move.type) {
+        return false;
+      }
+
+      if (
+        move.damage_class?.name !== "physical" &&
+        move.damage_class?.name !== "special"
+      ) {
+        return false;
+      }
+
+      return true;
+    })
+    .map(move => ({
+      name: move.name,
+      type: move.type.name,
+      power: move.power,
+      accuracy: move.accuracy ?? 100,
+      damageClass: move.damage_class.name
+    }));
+
+  const coverageResults = await Promise.all(
+    usefulMoves.map(async move => {
+      let multiplier = 1;
+      const typeData = await getTypeData(move.type);
+
+      defendingTypes.forEach(defendingType => {
+        const relations = typeData.damage_relations;
+
+        if (
+          relations.double_damage_to.some(
+            type => type.name === defendingType
+          )
+        ) {
+          multiplier *= 2;
+        }
+
+        if (
+          relations.half_damage_to.some(
+            type => type.name === defendingType
+          )
+        ) {
+          multiplier *= 0.5;
+        }
+
+        if (
+          relations.no_damage_to.some(
+            type => type.name === defendingType
+          )
+        ) {
+          multiplier = 0;
+        }
+      });
+
+      const stab = attacker.types.some(
+        entry => entry.type.name === move.type
+      )
+        ? 1.5
+        : 1;
+
+      const attackStat =
+        move.damageClass === "physical"
+          ? getPokemonStat(attacker, "attack")
+          : getPokemonStat(attacker, "special-attack");
+
+      const score =
+        move.power *
+        multiplier *
+        stab *
+        (move.accuracy / 100) *
+        Math.max(attackStat / 100, 0.5);
+
+      return {
+        ...move,
+        multiplier,
+        stab,
+        score
+      };
+    })
+  );
+
+  const bestMoves = coverageResults
+    .filter(move => move.multiplier > 0)
+    .sort((first, second) => second.score - first.score)
+    .slice(0, 3);
+
+  const bestMove = bestMoves[0] || null;
+
+  let coverageScore = 0;
+
+  if (bestMove?.multiplier >= 4) {
+    coverageScore = 100;
+  } else if (bestMove?.multiplier >= 2) {
+    coverageScore = 82;
+  } else if (bestMove?.multiplier === 1) {
+    coverageScore = 55;
+  } else if (bestMove?.multiplier === 0.5) {
+    coverageScore = 30;
+  }
+
+  return {
+    score: coverageScore,
+    bestMove,
+    bestMoves
+  };
+}
+
+function normaliseScore(value, minimum, maximum) {
+  if (maximum === minimum) {
+    return 50;
+  }
+
+  return Math.max(
+    0,
+    Math.min(
+      100,
+      ((value - minimum) / (maximum - minimum)) * 100
+    )
+  );
+}
+
+function convertTypeMultiplierToScore(multiplier) {
+  const scores = {
+    0: 0,
+    0.25: 18,
+    0.5: 32,
+    1: 50,
+    2: 78,
+    4: 100
+  };
+
+  return scores[multiplier] ?? 50;
+}
+
+async function calculateAdvancedMatchup(first, second) {
+  const [
+    firstTypeMatchup,
+    secondTypeMatchup,
+    firstCoverage,
+    secondCoverage
+  ] = await Promise.all([
+    calculateBestSTABMatchup(first, second),
+    calculateBestSTABMatchup(second, first),
+    analyseMoveCoverage(first, second),
+    analyseMoveCoverage(second, first)
+  ]);
+
+  const firstAbilityAnalysis = analyseAbilities(first, second);
+  const secondAbilityAnalysis = analyseAbilities(second, first);
+
+  const firstBST = getStatTotal(first);
+  const secondBST = getStatTotal(second);
+
+  const lowestBST = Math.min(firstBST, secondBST);
+  const highestBST = Math.max(firstBST, secondBST);
+
+  const firstStatScore = normaliseScore(
+    firstBST,
+    lowestBST - 120,
+    highestBST + 120
+  );
+
+  const secondStatScore = normaliseScore(
+    secondBST,
+    lowestBST - 120,
+    highestBST + 120
+  );
+
+  const firstTypeScore = convertTypeMultiplierToScore(
+    firstTypeMatchup.multiplier
+  );
+
+  const secondTypeScore = convertTypeMultiplierToScore(
+    secondTypeMatchup.multiplier
+  );
+
+  const firstSpeed = getPokemonStat(first, "speed");
+  const secondSpeed = getPokemonStat(second, "speed");
+
+  const firstSpeedScore =
+    firstSpeed === secondSpeed
+      ? 50
+      : firstSpeed > secondSpeed
+        ? 100
+        : 25;
+
+  const secondSpeedScore =
+    firstSpeed === secondSpeed
+      ? 50
+      : secondSpeed > firstSpeed
+        ? 100
+        : 25;
+
+  const firstAbilityScore = Math.min(
+    100,
+    50 +
+      firstAbilityAnalysis.attackerBonus +
+      firstAbilityAnalysis.defenderBonus
+  );
+
+  const secondAbilityScore = Math.min(
+    100,
+    50 +
+      secondAbilityAnalysis.attackerBonus +
+      secondAbilityAnalysis.defenderBonus
+  );
+
+  const firstFinalScore =
+    firstStatScore * BATTLE_MODEL.statsWeight +
+    firstTypeScore * BATTLE_MODEL.typeWeight +
+    firstAbilityScore * BATTLE_MODEL.abilityWeight +
+    firstSpeedScore * BATTLE_MODEL.speedWeight +
+    firstCoverage.score * BATTLE_MODEL.coverageWeight;
+
+  const secondFinalScore =
+    secondStatScore * BATTLE_MODEL.statsWeight +
+    secondTypeScore * BATTLE_MODEL.typeWeight +
+    secondAbilityScore * BATTLE_MODEL.abilityWeight +
+    secondSpeedScore * BATTLE_MODEL.speedWeight +
+    secondCoverage.score * BATTLE_MODEL.coverageWeight;
+
+  const scoreDifference = Math.abs(
+    firstFinalScore - secondFinalScore
+  );
+
+  let confidence;
+
+  if (scoreDifference >= 25) {
+    confidence = "High";
+  } else if (scoreDifference >= 12) {
+    confidence = "Medium";
+  } else {
+    confidence = "Low";
+  }
+
+  const winner =
+    scoreDifference < 3
+      ? null
+      : firstFinalScore > secondFinalScore
+        ? first
+        : second;
+
+  return {
+    first,
+    second,
+    winner,
+    loser: winner
+      ? winner.id === first.id
+        ? second
+        : first
+      : null,
+    confidence,
+    firstScore: Math.round(firstFinalScore),
+    secondScore: Math.round(secondFinalScore),
+    firstFactors: {
+      stats: Math.round(firstStatScore),
+      type: Math.round(firstTypeScore),
+      ability: Math.round(firstAbilityScore),
+      speed: Math.round(firstSpeedScore),
+      coverage: Math.round(firstCoverage.score)
+    },
+    secondFactors: {
+      stats: Math.round(secondStatScore),
+      type: Math.round(secondTypeScore),
+      ability: Math.round(secondAbilityScore),
+      speed: Math.round(secondSpeedScore),
+      coverage: Math.round(secondCoverage.score)
+    },
+    firstTypeMatchup,
+    secondTypeMatchup,
+    firstCoverage,
+    secondCoverage,
+    firstAbilityAnalysis,
+    secondAbilityAnalysis
+  };
+}
+
+function createAdvancedVerdict(analysis) {
+  const {
+    first,
+    second,
+    winner,
+    confidence,
+    firstScore,
+    secondScore
+  } = analysis;
+
+  if (!winner) {
+    return {
+      headline: "This matchup is too close to call",
+      explanation:
+        `${formatName(first.name)} scores ${firstScore}, while ` +
+        `${formatName(second.name)} scores ${secondScore}. Type, ` +
+        `abilities, available moves and speed make this a close matchup.`,
+      confidence
+    };
+  }
+
+  const loser =
+    winner.id === first.id ? second : first;
+
+  const winnerScore =
+    winner.id === first.id ? firstScore : secondScore;
+
+  const loserScore =
+    winner.id === first.id ? secondScore : firstScore;
+
+  return {
+    headline:
+      `${formatName(winner.name)} is favoured to win`,
+    explanation:
+      `${formatName(winner.name)} leads the complete matchup model ` +
+      `${winnerScore} to ${loserScore}. This includes base stats, ` +
+      `type effectiveness, speed, abilities and available move coverage.`,
+    confidence
+  };
+}
+
+function createFactorRows(analysis) {
+  return [
+    {
+      label: "Base stats",
+      first: analysis.firstFactors.stats,
+      second: analysis.secondFactors.stats,
+      weight: "40%"
+    },
+    {
+      label: "Type matchup",
+      first: analysis.firstFactors.type,
+      second: analysis.secondFactors.type,
+      weight: "30%"
+    },
+    {
+      label: "Abilities",
+      first: analysis.firstFactors.ability,
+      second: analysis.secondFactors.ability,
+      weight: "15%"
+    },
+    {
+      label: "Speed",
+      first: analysis.firstFactors.speed,
+      second: analysis.secondFactors.speed,
+      weight: "10%"
+    },
+    {
+      label: "Move coverage",
+      first: analysis.firstFactors.coverage,
+      second: analysis.secondFactors.coverage,
+      weight: "5%"
+    }
+  ];
+}
+
+async function showComparison() {
   if (state.compare.length !== 2) {
     showOneVsOneSelector();
     return;
@@ -1463,13 +2257,74 @@ function showComparison() {
     return;
   }
 
-  const [first, second] = fighters;
-  const result = calculateOneVsOneResult(first, second);
+  const [originalFirst, originalSecond] = fighters;
 
-  const firstTotal = getStatTotal(first);
-  const secondTotal = getStatTotal(second);
-  const winner = result.winner;
+  elements.compareContent.innerHTML = `
+    <div class="comparison">
+      <span class="eyebrow">Advanced matchup model</span>
+      <h2>Analysing 1 Vs 1...</h2>
+      <p class="flavour-text">
+        Checking stats, typing, abilities, speed and move coverage.
+      </p>
+      <div class="skeleton" style="min-height:430px"></div>
+    </div>
+  `;
+
+  state.battleAnalysis = null;
+  openDialog(elements.compareDialog);
+
+  let firstBattleForms;
+  let secondBattleForms;
+  let selectedFirst;
+  let selectedSecond;
+  let analysis;
+
+  try {
+    const [firstVarieties, secondVarieties] = await Promise.all([
+      getSpeciesVarieties(originalFirst),
+      getSpeciesVarieties(originalSecond)
+    ]);
+
+    firstBattleForms = getBattleEligibleForms(firstVarieties);
+    secondBattleForms = getBattleEligibleForms(secondVarieties);
+
+    selectedFirst = getSelectedBattleForm(originalFirst);
+    selectedSecond = getSelectedBattleForm(originalSecond);
+
+    analysis = await calculateAdvancedMatchup(
+      selectedFirst,
+      selectedSecond
+    );
+  } catch (error) {
+    console.error("Could not analyse this matchup.", error);
+    elements.compareContent.innerHTML = `
+      <div class="empty-state">
+        <h3>Matchup analysis unavailable</h3>
+        <p>
+          The matchup data could not be retrieved. Check your connection
+          and try again.
+        </p>
+      </div>
+    `;
+    showToast("The matchup could not be analysed.");
+    return;
+  }
+
+  const advancedVerdict = createAdvancedVerdict(analysis);
+  const factorRows = createFactorRows(analysis);
+  state.battleAnalysis = analysis;
+  const first = selectedFirst;
+  const second = selectedSecond;
+  const winner = analysis.winner;
   const isTie = !winner;
+  const firstTotal = analysis.firstScore;
+  const secondTotal = analysis.secondScore;
+
+  const result = {
+    winner,
+    headline: advancedVerdict.headline,
+    explanation: advancedVerdict.explanation
+  };
 
   const firstWins = winner?.id === first.id;
   const secondWins = winner?.id === second.id;
@@ -1621,7 +2476,7 @@ function showComparison() {
   }
 
   const winnerReasons = winner
-    ? getWinnerReasons(winner, loser)
+    ? getWinnerReasons(winner, loser, analysis)
     : [];
 
   const comebackPlan = loser
@@ -1650,10 +2505,66 @@ function showComparison() {
         </div>
 
         <div class="esports-header__meta">
-          <span>Base-stat model</span>
-          <strong>6 categories analysed</strong>
+          <span>Advanced matchup model</span>
+          <strong>5 factors analysed</strong>
         </div>
       </header>
+
+      <section class="battle-form-selector">
+        <div>
+          <label for="firstBattleForm">
+            ${escapeHTML(formatName(originalFirst.name))} form
+          </label>
+
+          <select id="firstBattleForm">
+            ${firstBattleForms
+              .map(
+                form => `
+                  <option
+                    value="${escapeHTML(form.name)}"
+                    ${form.name === first.name ? "selected" : ""}
+                  >
+                    ${
+                      isMegaOrPrimalForm(form)
+                        ? "⚡ "
+                        : ""
+                    }${escapeHTML(formatName(form.name))}
+                    · BST ${getStatTotal(form)}
+                  </option>
+                `
+              )
+              .join("")}
+          </select>
+        </div>
+
+        <span>VS</span>
+
+        <div>
+          <label for="secondBattleForm">
+            ${escapeHTML(formatName(originalSecond.name))} form
+          </label>
+
+          <select id="secondBattleForm">
+            ${secondBattleForms
+              .map(
+                form => `
+                  <option
+                    value="${escapeHTML(form.name)}"
+                    ${form.name === second.name ? "selected" : ""}
+                  >
+                    ${
+                      isMegaOrPrimalForm(form)
+                        ? "⚡ "
+                        : ""
+                    }${escapeHTML(formatName(form.name))}
+                    · BST ${getStatTotal(form)}
+                  </option>
+                `
+              )
+              .join("")}
+          </select>
+        </div>
+      </section>
 
       <section
         class="esports-stage"
@@ -1720,7 +2631,7 @@ function showComparison() {
 
           <div class="esports-power">
             <div class="esports-power__label">
-              <span>Power rating</span>
+              <span>Matchup score</span>
               <strong>${firstTotal}</strong>
             </div>
 
@@ -1729,7 +2640,7 @@ function showComparison() {
                 style="
                   --power-width:${Math.min(
                     100,
-                    (firstTotal / 720) * 100
+                    firstTotal
                   )}%;
                 "
               ></i>
@@ -1804,7 +2715,7 @@ function showComparison() {
 
           <div class="esports-power">
             <div class="esports-power__label">
-              <span>Power rating</span>
+              <span>Matchup score</span>
               <strong>${secondTotal}</strong>
             </div>
 
@@ -1813,7 +2724,7 @@ function showComparison() {
                 style="
                   --power-width:${Math.min(
                     100,
-                    (secondTotal / 720) * 100
+                    secondTotal
                   )}%;
                 "
               ></i>
@@ -1850,7 +2761,7 @@ function showComparison() {
 
         <div class="esports-verdict__copy">
           <span>
-            ${isTie ? "Match result" : "Statistical winner"}
+            ${isTie ? "Match result" : "Predicted winner"}
           </span>
 
           <h3>${escapeHTML(result.headline)}</h3>
@@ -1858,10 +2769,88 @@ function showComparison() {
         </div>
 
         <div class="esports-verdict__score">
-          <span>BST score</span>
+          <span>Predicted score</span>
           <strong>${firstTotal}</strong>
           <i>:</i>
           <strong>${secondTotal}</strong>
+        </div>
+      </section>
+
+      <section class="matchup-factors">
+        <div class="matchup-factors__heading">
+          <div>
+            <span>Prediction model</span>
+            <h3>Why this outcome was selected</h3>
+          </div>
+
+          <span class="matchup-confidence">
+            ${escapeHTML(advancedVerdict.confidence)} confidence
+          </span>
+        </div>
+
+        <div class="matchup-factor-table">
+          <div class="matchup-factor-header">
+            <span>Factor</span>
+            <strong>${escapeHTML(formatName(first.name))}</strong>
+            <strong>${escapeHTML(formatName(second.name))}</strong>
+            <span>Weight</span>
+          </div>
+
+          ${factorRows
+            .map(
+              factor => `
+                <div class="matchup-factor-row">
+                  <span>${escapeHTML(factor.label)}</span>
+
+                  <div>
+                    <strong>${factor.first}</strong>
+                    <i>
+                      <b style="width:${factor.first}%"></b>
+                    </i>
+                  </div>
+
+                  <div>
+                    <strong>${factor.second}</strong>
+                    <i>
+                      <b style="width:${factor.second}%"></b>
+                    </i>
+                  </div>
+
+                  <span>${factor.weight}</span>
+                </div>
+              `
+            )
+            .join("")}
+        </div>
+
+        <div class="type-matchup-summary">
+          <article>
+            <span>Best STAB matchup</span>
+            <strong>
+              ${escapeHTML(formatName(first.name))}:
+              ${escapeHTML(formatName(analysis.firstTypeMatchup.type))}
+              ×${analysis.firstTypeMatchup.multiplier}
+            </strong>
+
+            <p>
+              Best available same-type attack against
+              ${escapeHTML(formatName(second.name))}.
+            </p>
+          </article>
+
+          <article>
+            <span>Best STAB matchup</span>
+            <strong>
+              ${escapeHTML(formatName(second.name))}:
+              ${escapeHTML(formatName(analysis.secondTypeMatchup.type))}
+              ×${analysis.secondTypeMatchup.multiplier}
+            </strong>
+
+            <p>
+              Best available same-type attack against
+              ${escapeHTML(formatName(first.name))}.
+            </p>
+          </article>
         </div>
       </section>
 
@@ -2174,8 +3163,9 @@ function showComparison() {
 
       <footer class="esports-footer">
         <p>
-          This comparison uses base stats only. Types, levels, moves,
-          abilities, held items and battle format can change the outcome.
+          This matchup score is an estimate based on base stats, typing,
+          abilities, speed and available moves. Battle conditions and
+          move choices can change the outcome.
         </p>
 
         <div class="esports-actions">
@@ -2208,6 +3198,32 @@ function showComparison() {
   `;
 
   openDialog(elements.compareDialog);
+
+  const firstFormSelect =
+    elements.compareContent.querySelector("#firstBattleForm");
+
+  const secondFormSelect =
+    elements.compareContent.querySelector("#secondBattleForm");
+
+  firstFormSelect?.addEventListener("change", async event => {
+    state.battleForms.set(
+      originalFirst.id,
+      event.target.value
+    );
+
+    await getPokemon(event.target.value);
+    showComparison();
+  });
+
+  secondFormSelect?.addEventListener("change", async event => {
+    state.battleForms.set(
+      originalSecond.id,
+      event.target.value
+    );
+
+    await getPokemon(event.target.value);
+    showComparison();
+  });
 
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
@@ -2366,56 +3382,45 @@ function getPokemonStat(pokemon, statName) {
   );
 }
 
-function getWinnerReasons(winner, underdog) {
-  const winnerTotal = getStatTotal(winner);
-  const underdogTotal = getStatTotal(underdog);
-  const difference = winnerTotal - underdogTotal;
+function getWinnerReasons(winner, underdog, analysis) {
+  const winnerIsFirst = winner.id === analysis.first.id;
 
-  const statAdvantages = winner.stats
-    .map((stat, index) => {
-      const opponentStat =
-        underdog.stats[index]?.base_stat || 0;
+  const reasons = createFactorRows(analysis)
+    .map(factor => {
+      const winnerScore =
+        winnerIsFirst ? factor.first : factor.second;
+      const underdogScore =
+        winnerIsFirst ? factor.second : factor.first;
 
       return {
-        name: formatBattleStatName(stat.stat.name),
-        winnerValue: stat.base_stat,
-        opponentValue: opponentStat,
-        difference: stat.base_stat - opponentStat
+        title: `${factor.label} advantage`,
+        description:
+          `${formatName(winner.name)} scores ${winnerScore} to ` +
+          `${underdogScore} for ${factor.label.toLowerCase()} ` +
+          `(${factor.weight} of the model).`,
+        difference: winnerScore - underdogScore
       };
     })
-    .filter(stat => stat.difference > 0)
-    .sort((a, b) => b.difference - a.difference);
+    .filter(reason => reason.difference > 0)
+    .sort((first, second) => second.difference - first.difference)
+    .slice(0, 3)
+    .map(({ title, description }) => ({ title, description }));
 
-  const reasons = [
-    {
-      title: `${difference}-point base-stat advantage`,
-      description:
-        `${formatName(winner.name)} has ${winnerTotal} total base-stat ` +
-        `points compared with ${formatName(underdog.name)} at ` +
-        `${underdogTotal}. This gives it more raw power across the battle.`
-    }
-  ];
+  if (!reasons.length) {
+    const winnerScore =
+      winnerIsFirst ? analysis.firstScore : analysis.secondScore;
+    const underdogScore =
+      winnerIsFirst ? analysis.secondScore : analysis.firstScore;
 
-  statAdvantages.slice(0, 2).forEach(stat => {
-    reasons.push({
-      title: `Stronger ${stat.name}`,
+    return [{
+      title: "Overall matchup score",
       description:
-        `${formatName(winner.name)} leads ${stat.winnerValue} to ` +
-        `${stat.opponentValue}, a ${stat.difference}-point advantage ` +
-        `in ${stat.name.toLowerCase()}.`
-    });
-  });
-
-  if (reasons.length < 3) {
-    reasons.push({
-      title: "More consistent stat profile",
-      description:
-        `${formatName(winner.name)} has fewer obvious statistical ` +
-        `weak points, making it more reliable in a direct comparison.`
-    });
+        `${formatName(winner.name)} leads ${formatName(underdog.name)} ` +
+        `${winnerScore} to ${underdogScore} in the complete model.`
+    }];
   }
 
-  return reasons.slice(0, 3);
+  return reasons;
 }
 
 function getUnderdogWinPlan(underdog, winner) {
