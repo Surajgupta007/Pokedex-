@@ -1291,3 +1291,1102 @@ dialog[open] {
     transition-duration: 0.01ms !important;
   }
 }
+/* =========================================================
+   PREMIUM ESPORTS 1 VS 1
+   ========================================================= */
+
+.dialog-shell--wide {
+  width: min(1240px, 100%);
+}
+
+.esports-result {
+  --arena-bg: #070a12;
+  --arena-panel: #0d111d;
+  --arena-panel-light: #121827;
+  --arena-border: rgba(255, 255, 255, 0.09);
+  --arena-text: #f8fafc;
+  --arena-muted: #8f9bb3;
+  --arena-gold: #f8c94d;
+  --arena-green: #43e29b;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  padding: clamp(22px, 4vw, 44px);
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 12% 8%,
+      color-mix(in srgb, var(--fighter-one) 13%, transparent),
+      transparent 28%
+    ),
+    radial-gradient(
+      circle at 88% 8%,
+      color-mix(in srgb, var(--fighter-two) 13%, transparent),
+      transparent 28%
+    ),
+    var(--arena-bg);
+  color: var(--arena-text);
+}
+
+.esports-result__ambient {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.esports-grid-background {
+  position: absolute;
+  inset: 0;
+  opacity: 0.055;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 72%);
+}
+
+.esports-glow {
+  position: absolute;
+  top: -140px;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.16;
+}
+
+.esports-glow--left {
+  left: -170px;
+  background: var(--fighter-one);
+}
+
+.esports-glow--right {
+  right: -170px;
+  background: var(--fighter-two);
+}
+
+.esports-header {
+  margin-bottom: 30px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.esports-kicker,
+.esports-panel__heading > div > span,
+.esports-insight-card__heading > div > span,
+.esports-verdict__copy > span {
+  color: #7d8aa4;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.esports-header h2 {
+  margin: 6px 0 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(2rem, 5vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.esports-header__meta {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  border-left: 2px solid rgba(255, 255, 255, 0.12);
+  text-align: right;
+}
+
+.esports-header__meta span {
+  color: var(--arena-muted);
+  font-size: 0.72rem;
+}
+
+.esports-header__meta strong {
+  font-size: 0.82rem;
+}
+
+.esports-stage {
+  position: relative;
+  min-height: 430px;
+  padding: clamp(18px, 3vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  overflow: hidden;
+  border: 1px solid var(--arena-border);
+  border-radius: 28px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.025), transparent 45%),
+    #090d17;
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.38),
+    inset 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.esports-stage::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 50%;
+  width: 1px;
+  transform: rotate(14deg);
+  background: linear-gradient(transparent, rgba(255, 255, 255, 0.12), transparent);
+}
+
+.esports-fighter {
+  position: relative;
+  min-width: 0;
+  padding: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--arena-border);
+  border-radius: 22px;
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.012));
+  opacity: 0;
+}
+
+.esports-fighter--left {
+  --active-colour: var(--fighter-one);
+  transform: translateX(-55px);
+}
+
+.esports-fighter--right {
+  --active-colour: var(--fighter-two);
+  transform: translateX(55px);
+}
+
+.esports-result--ready .esports-fighter--left,
+.esports-result--ready .esports-fighter--right {
+  animation: esports-fighter-enter 0.7s cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+.esports-result--ready .esports-fighter--right {
+  animation-delay: 0.08s;
+}
+
+.esports-fighter--winner {
+  border-color: color-mix(in srgb, var(--active-colour) 48%, rgba(255, 255, 255, 0.12));
+  background:
+    linear-gradient(155deg, color-mix(in srgb, var(--active-colour) 14%, #101523), #0b101b 60%);
+  box-shadow: inset 0 0 45px color-mix(in srgb, var(--active-colour) 7%, transparent);
+}
+
+.esports-fighter--loser {
+  opacity: 0.72;
+}
+
+.esports-result--ready .esports-fighter--loser {
+  animation-name: esports-fighter-enter, esports-loser-settle;
+  animation-duration: 0.7s, 0.5s;
+  animation-delay: 0s, 1.05s;
+  animation-fill-mode: forwards;
+}
+
+.esports-fighter__topline {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.esports-fighter__number {
+  color: var(--arena-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.esports-result-badge {
+  padding: 6px 10px;
+  border: 1px solid var(--arena-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--arena-muted);
+  font-size: 0.63rem;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.esports-fighter--winner .esports-result-badge {
+  border-color: color-mix(in srgb, var(--active-colour) 55%, transparent);
+  background: color-mix(in srgb, var(--active-colour) 14%, transparent);
+  color: color-mix(in srgb, var(--active-colour) 70%, white);
+}
+
+.esports-fighter__visual {
+  position: relative;
+  min-height: 225px;
+  display: grid;
+  place-items: center;
+}
+
+.esports-fighter__visual::before {
+  content: "";
+  position: absolute;
+  width: 195px;
+  height: 195px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--active-colour) 18%, transparent), transparent 66%);
+}
+
+.esports-fighter__visual img {
+  position: relative;
+  z-index: 3;
+  width: 205px;
+  height: 205px;
+  object-fit: contain;
+  filter: drop-shadow(0 24px 20px rgba(0, 0, 0, 0.45));
+}
+
+.esports-result--ready .esports-fighter--winner .esports-fighter__visual img {
+  animation: esports-winner-float 3.2s ease-in-out 0.85s infinite;
+}
+
+.esports-fighter__ring {
+  position: absolute;
+  width: 178px;
+  height: 178px;
+  border: 1px solid color-mix(in srgb, var(--active-colour) 50%, transparent);
+  border-radius: 50%;
+  opacity: 0.38;
+}
+
+.esports-fighter__ring::before,
+.esports-fighter__ring::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+
+.esports-fighter__ring::before {
+  inset: 15px;
+  border: 1px dashed color-mix(in srgb, var(--active-colour) 32%, transparent);
+}
+
+.esports-fighter__ring::after {
+  inset: -16px;
+  border: 1px solid color-mix(in srgb, var(--active-colour) 15%, transparent);
+}
+
+.esports-result--ready .esports-fighter--winner .esports-fighter__ring {
+  animation: esports-ring-pulse 2.6s ease-out 0.8s infinite;
+}
+
+.esports-fighter__scan {
+  position: absolute;
+  z-index: 4;
+  left: 13%;
+  right: 13%;
+  top: 20%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--active-colour), transparent);
+  box-shadow: 0 0 12px var(--active-colour);
+  opacity: 0;
+}
+
+.esports-result--ready .esports-fighter__scan {
+  animation: esports-scan 1.4s ease-in-out 0.5s 1;
+}
+
+.esports-winner-mark {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: calc(50% - 105px);
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border: 1px solid rgba(248, 201, 77, 0.5);
+  border-radius: 13px;
+  background: rgba(11, 15, 25, 0.9);
+  color: var(--arena-gold);
+  box-shadow: 0 0 24px rgba(248, 201, 77, 0.2);
+  opacity: 0;
+  transform: scale(0.5) rotate(-12deg);
+}
+
+.esports-result--ready .esports-winner-mark {
+  animation: esports-winner-mark 0.55s cubic-bezier(0.2, 1.4, 0.3, 1) 0.9s forwards;
+}
+
+.esports-winner-mark svg {
+  width: 100%;
+}
+
+.esports-fighter__identity {
+  position: relative;
+  z-index: 4;
+  text-align: center;
+}
+
+.esports-fighter__identity > span {
+  color: var(--arena-muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.esports-fighter__identity h3 {
+  margin: 4px 0 9px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  letter-spacing: -0.04em;
+  text-transform: capitalize;
+}
+
+.esports-type-list {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.esports-result .type-badge {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: color-mix(in srgb, var(--badge-color) 70%, white);
+}
+
+.esports-power {
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.esports-power__label {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.esports-power__label span {
+  color: var(--arena-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.esports-power__label strong {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.35rem;
+}
+
+.esports-power__track {
+  height: 7px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.esports-power__track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--active-colour) 60%, white), var(--active-colour));
+  box-shadow: 0 0 15px color-mix(in srgb, var(--active-colour) 65%, transparent);
+}
+
+.esports-result--ready .esports-power__track i {
+  animation: esports-power-fill 0.9s ease 0.75s forwards;
+}
+
+.esports-versus {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 13px;
+}
+
+.esports-versus span {
+  width: 1px;
+  height: 72px;
+  background: linear-gradient(transparent, rgba(255, 255, 255, 0.2), transparent);
+}
+
+.esports-versus strong {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 17px;
+  background: linear-gradient(145deg, #181e2d, #0b0f19);
+  color: #fff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.03rem;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.42), inset 0 1px rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: scale(0.55) rotate(-8deg);
+}
+
+.esports-result--ready .esports-versus strong {
+  animation: esports-vs-reveal 0.55s cubic-bezier(0.2, 1.3, 0.3, 1) 0.38s forwards;
+}
+
+.esports-verdict {
+  margin-top: 18px;
+  padding: 20px 22px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 17px;
+  border: 1px solid var(--arena-border);
+  border-radius: 20px;
+  background: linear-gradient(100deg, rgba(248, 201, 77, 0.07), rgba(255, 255, 255, 0.025));
+  opacity: 0;
+  transform: translateY(15px);
+}
+
+.esports-result--ready .esports-verdict {
+  animation: esports-content-reveal 0.55s ease 0.95s forwards;
+}
+
+.esports-verdict__symbol {
+  width: 52px;
+  height: 52px;
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(248, 201, 77, 0.35);
+  border-radius: 15px;
+  background: rgba(248, 201, 77, 0.09);
+  color: var(--arena-gold);
+}
+
+.esports-verdict__symbol svg {
+  width: 100%;
+}
+
+.esports-verdict__copy h3 {
+  margin: 3px 0 4px;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(1.25rem, 3vw, 1.8rem);
+}
+
+.esports-verdict__copy p {
+  max-width: 680px;
+  margin: 0;
+  color: var(--arena-muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.esports-verdict__score {
+  padding-left: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  align-items: center;
+  gap: 8px;
+  border-left: 1px solid var(--arena-border);
+}
+
+.esports-verdict__score span {
+  grid-column: 1 / -1;
+  color: var(--arena-muted);
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.esports-verdict__score strong {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.35rem;
+}
+
+.esports-verdict__score i {
+  color: var(--arena-muted);
+  font-style: normal;
+}
+
+.esports-dashboard {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: 1.04fr 0.96fr;
+  gap: 18px;
+}
+
+.esports-panel,
+.esports-insight-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--arena-border);
+  border-radius: 20px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.012));
+}
+
+.esports-panel__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.esports-panel__heading h3,
+.esports-insight-card__heading h3 {
+  margin: 4px 0 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.2rem;
+}
+
+.esports-radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px 13px;
+}
+
+.esports-radar-legend span {
+  color: var(--arena-muted);
+  font-size: 0.68rem;
+  text-transform: capitalize;
+}
+
+.esports-radar-legend i {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  margin-right: 5px;
+  border-radius: 2px;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.esports-radar-container {
+  max-width: 460px;
+  margin: -5px auto -17px;
+}
+
+.esports-radar {
+  width: 100%;
+  overflow: visible;
+}
+
+.esports-radar-grid {
+  fill: rgba(255, 255, 255, 0.012);
+  stroke: rgba(255, 255, 255, 0.105);
+  stroke-width: 1;
+}
+
+.esports-radar-axis {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+
+.esports-radar-label {
+  fill: #8793aa;
+  font-family: "DM Sans", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.esports-radar-shape {
+  fill: color-mix(in srgb, var(--radar-colour) 16%, transparent);
+  stroke: var(--radar-colour);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.22);
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.esports-result--ready .esports-radar-shape--one {
+  animation: esports-radar-reveal 0.85s cubic-bezier(0.2, 0.8, 0.25, 1) 0.48s forwards;
+}
+
+.esports-result--ready .esports-radar-shape--two {
+  animation: esports-radar-reveal 0.85s cubic-bezier(0.2, 0.8, 0.25, 1) 0.62s forwards;
+}
+
+.esports-radar-point {
+  fill: var(--radar-colour);
+  stroke: #080b13;
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.esports-result--ready .esports-radar-point {
+  animation: esports-point-reveal 0.25s ease forwards;
+}
+
+.esports-stat-list {
+  margin-top: 22px;
+  display: grid;
+  gap: 11px;
+}
+
+.esports-stat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.esports-result--ready .esports-stat-row {
+  animation: esports-content-reveal 0.45s ease calc(0.72s + var(--row-delay)) forwards;
+}
+
+.esports-stat-name {
+  color: var(--arena-muted);
+  font-size: 0.69rem;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.esports-stat-value {
+  display: grid;
+  align-items: center;
+  gap: 9px;
+}
+
+.esports-stat-value--left {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.esports-stat-value--right {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.esports-stat-value strong {
+  min-width: 30px;
+  color: #9ba6ba;
+  font-size: 0.8rem;
+}
+
+.esports-stat-value--right strong {
+  text-align: right;
+}
+
+.esports-stat-value--winner strong {
+  color: var(--arena-green);
+}
+
+.esports-stat-value > span {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.esports-stat-value--left > span {
+  transform: scaleX(-1);
+}
+
+.esports-stat-value i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--stat-colour);
+  opacity: 0.75;
+}
+
+.esports-stat-value--winner i {
+  opacity: 1;
+  box-shadow: 0 0 9px var(--stat-colour);
+}
+
+.esports-result--ready .esports-stat-value i {
+  animation: esports-stat-fill 0.7s ease calc(0.85s + var(--row-delay)) forwards;
+}
+
+.esports-insights {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.esports-insight-card__heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.esports-insight-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  padding: 11px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+}
+
+.esports-insight-icon svg {
+  width: 100%;
+}
+
+.esports-insight-icon--winner {
+  border: 1px solid rgba(248, 201, 77, 0.25);
+  background: rgba(248, 201, 77, 0.09);
+  color: var(--arena-gold);
+}
+
+.esports-insight-icon--strategy {
+  border: 1px solid rgba(82, 166, 255, 0.25);
+  background: rgba(82, 166, 255, 0.09);
+  color: #69afff;
+}
+
+.esports-reason-list {
+  margin-top: 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.esports-reason {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 11px;
+}
+
+.esports-reason > span {
+  color: #657087;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.esports-reason strong {
+  font-size: 0.85rem;
+}
+
+.esports-reason p {
+  margin: 4px 0 0;
+  color: var(--arena-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.esports-footer {
+  margin-top: 18px;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  border-top: 1px solid var(--arena-border);
+}
+
+.esports-footer p {
+  max-width: 580px;
+  margin: 0;
+  color: #737f95;
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+.esports-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.esports-result .secondary-button {
+  border-color: var(--arena-border);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--arena-text);
+}
+
+.esports-result .secondary-button:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+@keyframes esports-fighter-enter {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes esports-loser-settle {
+  to {
+    opacity: 0.68;
+  }
+}
+
+@keyframes esports-vs-reveal {
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes esports-power-fill {
+  from {
+    width: 0;
+  }
+
+  to {
+    width: var(--power-width);
+  }
+}
+
+@keyframes esports-stat-fill {
+  from {
+    width: 0;
+  }
+
+  to {
+    width: var(--stat-width);
+  }
+}
+
+@keyframes esports-radar-reveal {
+  to {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+}
+
+@keyframes esports-point-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0);
+    transform-origin: center;
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes esports-content-reveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes esports-winner-mark {
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+@keyframes esports-winner-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.03);
+  }
+
+  50% {
+    transform: translateY(-8px) scale(1.055);
+  }
+}
+
+@keyframes esports-ring-pulse {
+  0% {
+    opacity: 0.28;
+    transform: scale(0.94);
+  }
+
+  55% {
+    opacity: 0.65;
+  }
+
+  100% {
+    opacity: 0.1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes esports-scan {
+  0% {
+    top: 17%;
+    opacity: 0;
+  }
+
+  15% {
+    opacity: 0.9;
+  }
+
+  85% {
+    opacity: 0.75;
+  }
+
+  100% {
+    top: 83%;
+    opacity: 0;
+  }
+}
+
+@media (max-width: 850px) {
+  .esports-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .esports-stage::before {
+    top: 50%;
+    left: -10%;
+    right: -10%;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+    transform: rotate(-5deg);
+  }
+
+  .esports-versus {
+    grid-template-columns: 1fr auto 1fr;
+    width: 100%;
+  }
+
+  .esports-versus span {
+    width: 100%;
+    height: 1px;
+  }
+
+  .esports-dashboard,
+  .esports-insights {
+    grid-template-columns: 1fr;
+  }
+
+  .esports-fighter--loser {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 620px) {
+  .esports-result {
+    padding: 20px 12px 28px;
+  }
+
+  .esports-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .esports-header__meta {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .esports-stage {
+    padding: 12px;
+    border-radius: 22px;
+  }
+
+  .esports-fighter {
+    padding: 16px;
+  }
+
+  .esports-fighter__visual {
+    min-height: 185px;
+  }
+
+  .esports-fighter__visual img {
+    width: 175px;
+    height: 175px;
+  }
+
+  .esports-verdict {
+    grid-template-columns: auto 1fr;
+  }
+
+  .esports-verdict__score {
+    grid-column: 1 / -1;
+    padding: 14px 0 0;
+    justify-content: center;
+    border-top: 1px solid var(--arena-border);
+    border-left: 0;
+  }
+
+  .esports-panel,
+  .esports-insight-card {
+    padding: 17px;
+  }
+
+  .esports-panel__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .esports-radar-legend {
+    justify-content: flex-start;
+  }
+
+  .esports-stat-row {
+    grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .esports-stat-value {
+    gap: 5px;
+  }
+
+  .esports-stat-name {
+    font-size: 0.61rem;
+  }
+
+  .esports-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .esports-actions {
+    display: grid;
+    justify-content: stretch;
+  }
+
+  .esports-actions button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .esports-result .esports-fighter,
+  .esports-result .esports-versus strong,
+  .esports-result .esports-verdict,
+  .esports-result .esports-stat-row,
+  .esports-result .esports-radar-shape,
+  .esports-result .esports-radar-point,
+  .esports-result .esports-winner-mark {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+
+  .esports-result .esports-power__track i {
+    width: var(--power-width);
+    animation: none;
+  }
+
+  .esports-result .esports-stat-value i {
+    width: var(--stat-width);
+    animation: none;
+  }
+
+  .esports-result .esports-fighter__scan {
+    display: none;
+  }
+
+  .esports-result .esports-fighter--winner .esports-fighter__visual img,
+  .esports-result .esports-fighter--winner .esports-fighter__ring {
+    animation: none;
+  }
+}
