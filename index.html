@@ -1,358 +1,227 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PokéFinder - The Ultimate Pokédex</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        pokered: '#ff0000',
-                        pokeblue: '#3B4CCA',
-                        pokeyellow: '#FFDE00',
-                        pokelightyellow: '#FFEA85',
-                        pokegray: '#B3B3B3',
-                        pokebug: '#A8B820',
-                        pokedark: '#705848',
-                        pokedragon: '#7038F8',
-                        pokeelectric: '#F8D030',
-                        pokefairy: '#EE99AC',
-                        pokefighting: '#C03028',
-                        pokefire: '#F08030',
-                        pokeflying: '#A890F0',
-                        pokeghost: '#705898',
-                        pokegrass: '#78C850',
-                        pokeground: '#E0C068',
-                        pokeice: '#98D8D8',
-                        pokenormal: '#A8A878',
-                        pokepoison: '#A040A0',
-                        pokepsychic: '#F85888',
-                        pokerock: '#B8A038',
-                        pokesteel: '#B8B8D0',
-                        pokewater: '#6890F0',
-                    },
-                    keyframes: {
-                        wiggle: {
-                            '0%, 100%': { transform: 'rotate(-3deg)' },
-                            '50%': { transform: 'rotate(3deg)' },
-                        },
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-10px)' },
-                        },
-                        bounce: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-20px)' },
-                        }
-                    },
-                    animation: {
-                        wiggle: 'wiggle 1s ease-in-out infinite',
-                        float: 'float 3s ease-in-out infinite',
-                        bounce: 'bounce 2s infinite',
-                    },
-                }
-            }
-        }
-    </script>
-    <style type="text/css">
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-        
-        html, body {
-            height: 100%;
-            margin: 0;
-        }
-
-        #app-container {
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-        }
-
-        /* Add these styles to your existing CSS in the HTML file */
-
-.modal-content {
-    max-height: 90vh;
-    max-width: 1000px;
-    width: 90%;
-}
-
-.evolution-card {
-    transition: all 0.2s ease;
-    position: relative;
-}
-
-.evolution-card::after {
-    content: '';
-    position: absolute;
-    bottom: -5px;
-    left: 50%;
-    width: 0;
-    height: 2px;
-    background-color: #FF0000;
-    transform: translateX(-50%);
-    transition: width 0.3s ease;
-}
-
-.evolution-card:hover::after {
-    width: 80%;
-}
-
-/* Update the animation for the modal */
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* Make sure the modal doesn't take up the full screen on larger displays */
-@media (min-width: 768px) {
-    .modal-content {
-        height: auto;
-        max-height: 600px;
-    }
-}
-
-        main {
-            flex: 1;
-        }
-        
-        .font-pokemon {
-            font-family: 'Press Start 2P', cursive;
-        }
-        
-        .pokeball {
-            position: relative;
-            width: 60px;
-            height: 60px;
-            background: linear-gradient(to bottom, #ff0000 0%, #ff0000 50%, #f0f0f0 50%, #f0f0f0 100%);
-            border-radius: 50%;
-            border: 5px solid #333;
-            animation: shake 1.5s ease-in-out infinite;
-            transform-origin: center;
-        }
-        
-        .pokeball::before {
-            content: '';
-            position: absolute;
-            background: #f0f0f0;
-            width: 10px;
-            height: 10px;
-            border: 4px solid #333;
-            border-radius: 50%;
-            bottom: 18px;
-            right: 18px;
-            z-index: 1;
-        }
-        
-        .pokeball::after {
-            content: '';
-            position: absolute;
-            background: #333;
-            width: 100%;
-            height: 5px;
-            top: 50%;
-            transform: translateY(-50%);
-        }
-
-        .mini-pokeball {
-            position: relative;
-            width: 20px;
-            height: 20px;
-            background: linear-gradient(to bottom, #ff0000 0%, #ff0000 50%, #f0f0f0 50%, #f0f0f0 100%);
-            border-radius: 50%;
-            border: 2px solid #333;
-            display: inline-block;
-            margin: 0 5px;
-        }
-        
-        .mini-pokeball::before {
-            content: '';
-            position: absolute;
-            background: #f0f0f0;
-            width: 4px;
-            height: 4px;
-            border: 1px solid #333;
-            border-radius: 50%;
-            bottom: 6px;
-            right: 6px;
-            z-index: 1;
-        }
-        
-        .mini-pokeball::after {
-            content: '';
-            position: absolute;
-            background: #333;
-            width: 100%;
-            height: 2px;
-            top: 50%;
-            transform: translateY(-50%);
-        }
-        
-        @keyframes shake {
-            0% { transform: rotate(-5deg); }
-            20% { transform: rotate(5deg); }
-            40% { transform: rotate(-5deg); }
-            60% { transform: rotate(5deg); }
-            80% { transform: rotate(-5deg); }
-            100% { transform: rotate(5deg); }
-        }
-        
-        .pokemon-card {
-            transition: all 0.3s ease;
-        }
-        
-        .pokemon-card:hover {
-            transform: translateY(-10px) scale(1.05);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-        }
-        
-        .loader {
-            border: 6px solid #f3f3f3;
-            border-top: 6px solid #FF0000;
-            border-radius: 50%;
-            width: 50px;
-            height: 50px;
-            animation: spin 1s linear infinite;
-        }
-        
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        
-        .type-badge {
-            transition: all 0.2s ease;
-        }
-        
-        .type-badge:hover {
-            transform: scale(1.1);
-        }
-        
-        .modal-enter {
-            animation: fadeIn 0.3s ease-out;
-        }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.9); }
-            to { opacity: 1; transform: scale(1); }
-        }
-        
-        .type-icon {
-            display: inline-block;
-            width: 25px;
-            height: 25px;
-            margin-right: 5px;
-            background-size: contain;
-            vertical-align: middle;
-        }
-
-        .navbar-shadow {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
-
-        .nav-link {
-            position: relative;
-            padding: 0.5rem 1rem;
-            transition: all 0.3s ease;
-        }
-
-        .nav-link::after {
-            content: '';
-            position: absolute;
-            width: 0;
-            height: 2px;
-            bottom: 0;
-            left: 50%;
-            background-color: #FFDE00;
-            transition: all 0.3s ease;
-            transform: translateX(-50%);
-        }
-
-        .nav-link:hover::after {
-            width: 100%;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore Pokémon, compare their stats and build your personal collection.">
+<meta name="theme-color" content="#ef4444">
+<title>PokéFinder | Explore the Pokémon world</title>
+ 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://raw.githubusercontent.com">
+<link rel="preconnect" href="https://pokeapi.co">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="pokedex.js" defer></script>
 </head>
-<body class="bg-gradient-to-br from-pokelightyellow to-pokeyellow">
-    <div id="app-container">
-        <header class="navbar-shadow bg-pokered py-4 sticky top-0 z-50">
-            <div class="absolute top-0 left-0 w-full h-full bg-[url('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png')] opacity-5 bg-repeat"></div>
-            <div class="container mx-auto px-4 flex flex-col items-center md:flex-row md:justify-between relative z-10">
-                <div class="flex items-center mb-4 md:mb-0">
-                    <div class="pokeball mr-4"></div>
-                    <h1 class="font-pokemon text-white text-2xl md:text-3xl tracking-wider">PokéFinder</h1>
-                </div>
-                <div class="flex items-center space-x-2 md:space-x-4">
-                    <a href="#" class="nav-link text-white hidden md:inline-block hover:text-pokeyellow">Home</a>
-                    <a href="#" class="nav-link text-white hidden md:inline-block hover:text-pokeyellow">Favorites</a>
-                    <a href="#" class="nav-link text-white hidden md:inline-block hover:text-pokeyellow">About</a>
-                    <div class="relative">
-                        <input type="text" id="searchInput" placeholder="Search Pokémon..." class="py-2 px-4 rounded-full w-48 md:w-64 border-2 border-pokeblue focus:outline-none focus:border-pokeyellow">
-                        <button id="searchBtn" class="absolute right-2 top-1/2 transform -translate-y-1/2 text-pokered hover:text-pokeblue">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                        </button>
-                    </div>
-                    <button id="randomBtn" class="bg-pokeblue hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full transition duration-300 animate-pulse">
-                        Random
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <main class="container mx-auto px-4 py-8 flex-grow">
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6" id="pokemonGrid">
-                <div class="col-span-full flex justify-center py-12">
-                    <div class="loader"></div>
-                </div>
-            </div>
-            
-            <div class="mt-8 flex justify-center">
-                <button id="loadMoreBtn" class="bg-pokered hover:bg-red-700 text-white font-bold py-3 px-6 rounded-full shadow-lg transform transition duration-300 hover:scale-105">
-                    Load More Pokémon
-                </button>
-            </div>
-        </main>
-        
-        <footer class="bg-pokeblue text-white py-6 mt-auto">
-            <div class="container mx-auto px-4">
-                <div class="flex flex-col md:flex-row justify-between items-center">
-                    <div class="mb-4 md:mb-0 flex items-center">
-                        <div class="mini-pokeball mr-2"></div>
-                        <p class="text-center md:text-left font-pokemon text-sm">PokéFinder © 2025</p>
-                        <div class="mini-pokeball ml-2"></div>
-                    </div>
-                    <div class="flex items-center space-x-4">
-                        <span class="mini-pokeball"></span>
-                        <span class="text-sm font-pokemon">Gotta Catch 'Em All!</span>
-                        <span class="mini-pokeball"></span>
-                    </div>
-                </div>
-            </div>
-        </footer>
-    </div>
-    
-    <!-- Pokemon Detail Modal -->
-    <div id="pokemonModal" class="fixed inset-0 bg-black bg-opacity-70 hidden flex items-center justify-center z-50">
-        <div class="modal-content bg-white w-11/12 max-w-4xl rounded-xl shadow-2xl overflow-hidden relative modal-enter">
-            <button id="closeModal" class="absolute top-4 right-4 text-gray-500 hover:text-pokered">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-            <div class="p-6 pt-10" id="modalContent">
-                <!-- Content will be loaded dynamically -->
-                <div class="flex justify-center py-12">
-                    <div class="loader"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <script src="pokedex.js"></script>
+ 
+<body>
+<a class="skip-link" href="#pokemonGrid">Skip to Pokémon</a>
+ 
+<div class="background-decoration background-decoration--one"></div>
+<div class="background-decoration background-decoration--two"></div>
+ 
+<header class="site-header">
+<nav class="navbar container" aria-label="Main navigation">
+<a class="brand" href="#" aria-label="PokéFinder home">
+<span class="brand__ball" aria-hidden="true"></span>
+<span>Poké<span>Finder</span></span>
+</a>
+ 
+<button
+class="icon-button mobile-menu-button"
+id="mobileMenuButton"
+type="button"
+aria-label="Open navigation"
+aria-expanded="false"
+aria-controls="navActions"
+ 
+<span></span><span></span><span></span>
+</button>
+ 
+<div class="nav-actions" id="navActions">
+<button class="nav-button active" data-view="all" type="button">Explore</button>
+<button class="nav-button" data-view="favorites" type="button">
+Favourites
+<span class="nav-count" id="favoriteCount">0</span>
+</button>
+<button class="nav-button" id="openCompareButton" type="button">
+Compare
+<span class="nav-count" id="compareCount">0</span>
+</button>
+<button class="icon-button" id="themeButton" type="button" aria-label="Switch colour theme">
+<svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true">
+<circle cx="12" cy="12" r="4"></circle>
+<path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+</svg>
+</button>
+</div>
+</nav>
+</header>
+ 
+<main>
+<section class="hero container">
+<div class="hero__content">
+<span class="eyebrow">Your next adventure starts here</span>
+<h1>Discover every Pokémon in one <span>powerful Pokédex.</span></h1>
+<p>
+Search the National Pokédex, inspect abilities and evolution chains,
+save your favourites and compare base stats.
+</p>
+ 
+<form class="hero-search" id="searchForm" role="search">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<circle cx="11" cy="11" r="7"></circle>
+<path d="m20 20-4-4"></path>
+</svg>
+<label class="sr-only" for="searchInput">Search Pokémon</label>
+<input
+id="searchInput"
+type="search"
+placeholder="Search by name or number..."
+autocomplete="off"
+spellcheck="false"
+ 
+<button type="submit">Search</button>
+</form>
+ 
+<div class="hero__actions">
+<button class="primary-button" id="randomButton" type="button">
+Surprise me
+</button>
+<span>Try “Pikachu”, “Charizard” or “150”</span>
+</div>
+</div>
+ 
+<div class="hero__visual" aria-hidden="true">
+<div class="hero-card hero-card--back">
+<span>#0001</span>
+</div>
+<div class="hero-card">
+<span class="hero-card__number">#0025</span>
+<div class="hero-card__glow"></div>
+<img
+src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png"
+alt=""
+ 
+<div class="hero-card__details">
+<strong>Pikachu</strong>
+<span>Electric</span>
+</div>
+</div>
+<span class="spark spark--one">✦</span>
+<span class="spark spark--two">✦</span>
+</div>
+</section>
+ 
+<section class="catalogue container" aria-labelledby="catalogueTitle">
+<div class="section-heading">
+<div>
+<span class="eyebrow">National Pokédex</span>
+<h2 id="catalogueTitle">Explore Pokémon</h2>
+<p id="resultSummary" aria-live="polite">Loading Pokémon...</p>
+</div>
+ 
+<button class="secondary-button" id="clearFiltersButton" type="button">
+Clear filters
+</button>
+</div>
+ 
+<div class="filter-panel">
+<label>
+<span>Type</span>
+<select id="typeFilter">
+<option value="all">All types</option>
+</select>
+</label>
+ 
+<label>
+<span>Generation</span>
+<select id="generationFilter">
+<option value="all">All generations</option>
+<option value="1">Generation I</option>
+<option value="2">Generation II</option>
+<option value="3">Generation III</option>
+<option value="4">Generation IV</option>
+<option value="5">Generation V</option>
+<option value="6">Generation VI</option>
+<option value="7">Generation VII</option>
+<option value="8">Generation VIII</option>
+<option value="9">Generation IX</option>
+</select>
+</label>
+ 
+<label>
+<span>Sort by</span>
+<select id="sortFilter">
+<option value="id-asc">Number: low to high</option>
+<option value="id-desc">Number: high to low</option>
+<option value="name-asc">Name: A to Z</option>
+<option value="name-desc">Name: Z to A</option>
+<option value="stat-desc">Highest base-stat total</option>
+</select>
+</label>
+</div>
+ 
+<div class="active-filter" id="activeFilter" hidden></div>
+ 
+<div class="pokemon-grid" id="pokemonGrid" aria-live="polite"></div>
+ 
+<div class="empty-state" id="emptyState" hidden>
+<div class="empty-state__ball" aria-hidden="true"></div>
+<h3>No Pokémon found</h3>
+<p>Try another name or remove some filters.</p>
+<button class="primary-button" id="emptyResetButton" type="button">Reset search</button>
+</div>
+ 
+<div class="load-more">
+<button class="primary-button" id="loadMoreButton" type="button">
+Load more Pokémon
+</button>
+</div>
+</section>
+</main>
+ 
+<aside class="compare-tray" id="compareTray" aria-label="Pokémon selected for comparison" hidden>
+<div>
+<strong>Compare Pokémon</strong>
+<span id="compareTrayText">Choose one more Pokémon</span>
+</div>
+<div class="compare-tray__items" id="compareTrayItems"></div>
+<button class="primary-button" id="compareNowButton" type="button" disabled>
+Compare now
+</button>
+</aside>
+ 
+<dialog class="pokemon-dialog" id="pokemonDialog">
+<div class="dialog-shell">
+<button class="dialog-close" data-close-dialog type="button" aria-label="Close details">×</button>
+<div id="dialogContent"></div>
+</div>
+</dialog>
+ 
+<dialog class="compare-dialog" id="compareDialog">
+<div class="dialog-shell dialog-shell--wide">
+<button class="dialog-close" data-close-compare type="button" aria-label="Close comparison">×</button>
+<div id="compareContent"></div>
+</div>
+</dialog>
+ 
+<div class="toast-region" id="toastRegion" aria-live="polite"></div>
+ 
+<footer class="site-footer">
+<div class="container footer-content">
+<a class="brand" href="#">
+<span class="brand__ball" aria-hidden="true"></span>
+<span>Poké<span>Finder</span></span>
+</a>
+<p>Data supplied by PokéAPI. Pokémon belongs to Nintendo, Game Freak and The Pokémon Company.</p>
+<a href="https://github.com/Surajgupta007/Pokedex-" target="_blank" rel="noreferrer">View source</a>
+</div>
+</footer>
+ 
+<noscript>
+<p class="noscript-message">PokéFinder requires JavaScript to retrieve Pokémon data.</p>
+</noscript>
 </body>
 </html>
