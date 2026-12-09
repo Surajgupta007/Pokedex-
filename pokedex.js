@@ -1454,280 +1454,670 @@ function showComparison() {
     return;
   }
 
-  const pokemon = state.compare.map(id =>
-    state.pokemon.find(item => item.id === id)
+  const fighters = state.compare.map(id =>
+    state.pokemon.find(pokemon => pokemon.id === id)
   );
 
-  if (pokemon.some(item => !item)) {
+  if (fighters.some(pokemon => !pokemon)) {
     showToast("One of the selected Pokémon is unavailable.");
     return;
   }
 
-  const [first, second] = pokemon;
+  const [first, second] = fighters;
   const result = calculateOneVsOneResult(first, second);
 
   const firstTotal = getStatTotal(first);
   const secondTotal = getStatTotal(second);
-  const highestTotal = Math.max(firstTotal, secondTotal, 1);
-
-  const firstScorePercentage = Math.max(
-    8,
-    Math.round((firstTotal / highestTotal) * 100)
-  );
-
-  const secondScorePercentage = Math.max(
-    8,
-    Math.round((secondTotal / highestTotal) * 100)
-  );
-
-  const firstIsWinner = result.winner?.id === first.id;
-  const secondIsWinner = result.winner?.id === second.id;
-  const isTie = !result.winner;
-
   const winner = result.winner;
-  const underdog = winner
+  const isTie = !winner;
+
+  const firstWins = winner?.id === first.id;
+  const secondWins = winner?.id === second.id;
+
+  const loser = winner
     ? winner.id === first.id
       ? second
       : first
     : null;
 
+  const firstColour = getPrimaryTypeColour(first);
+  const secondColour = getPrimaryTypeColour(second);
+
+  const statNames = [
+    "HP",
+    "Attack",
+    "Defence",
+    "Sp. Atk",
+    "Sp. Def",
+    "Speed"
+  ];
+
+  const firstStats = first.stats.map(stat => stat.base_stat);
+  const secondStats = second.stats.map(stat => stat.base_stat);
+
+  const statMaximum = Math.max(
+    180,
+    ...firstStats,
+    ...secondStats
+  );
+
+  const radarSize = 420;
+  const radarCentre = radarSize / 2;
+  const radarRadius = 150;
+  const radarLevels = 5;
+  const radarPoints = statNames.length;
+
+  function polarPoint(index, radius) {
+    const angle =
+      -Math.PI / 2 +
+      (Math.PI * 2 * index) / radarPoints;
+
+    return {
+      x: radarCentre + Math.cos(angle) * radius,
+      y: radarCentre + Math.sin(angle) * radius
+    };
+  }
+
+  function createPolygonPoints(radius) {
+    return Array.from(
+      { length: radarPoints },
+      (_, index) => {
+        const point = polarPoint(index, radius);
+        return `${point.x},${point.y}`;
+      }
+    ).join(" ");
+  }
+
+  function createStatPolygon(stats) {
+    return stats
+      .map((value, index) => {
+        const radius =
+          Math.max(12, (value / statMaximum) * radarRadius);
+
+        const point = polarPoint(index, radius);
+        return `${point.x},${point.y}`;
+      })
+      .join(" ");
+  }
+
+  function createRadarLabels() {
+    return statNames
+      .map((name, index) => {
+        const point = polarPoint(index, radarRadius + 37);
+
+        let anchor = "middle";
+
+        if (point.x < radarCentre - 25) {
+          anchor = "end";
+        } else if (point.x > radarCentre + 25) {
+          anchor = "start";
+        }
+
+        return `
+          <text
+            x="${point.x}"
+            y="${point.y}"
+            text-anchor="${anchor}"
+            dominant-baseline="middle"
+            class="esports-radar-label"
+          >
+            ${escapeHTML(name)}
+          </text>
+        `;
+      })
+      .join("");
+  }
+
+  function createRadarGrid() {
+    const polygons = Array.from(
+      { length: radarLevels },
+      (_, index) => {
+        const radius =
+          radarRadius * ((index + 1) / radarLevels);
+
+        return `
+          <polygon
+            points="${createPolygonPoints(radius)}"
+            class="esports-radar-grid"
+          ></polygon>
+        `;
+      }
+    ).join("");
+
+    const axes = Array.from(
+      { length: radarPoints },
+      (_, index) => {
+        const point = polarPoint(index, radarRadius);
+
+        return `
+          <line
+            x1="${radarCentre}"
+            y1="${radarCentre}"
+            x2="${point.x}"
+            y2="${point.y}"
+            class="esports-radar-axis"
+          ></line>
+        `;
+      }
+    ).join("");
+
+    return polygons + axes;
+  }
+
+  function getStatWinner(firstValue, secondValue, side) {
+    if (firstValue === secondValue) {
+      return "esports-stat-value--tie";
+    }
+
+    if (side === "first" && firstValue > secondValue) {
+      return "esports-stat-value--winner";
+    }
+
+    if (side === "second" && secondValue > firstValue) {
+      return "esports-stat-value--winner";
+    }
+
+    return "";
+  }
+
   const winnerReasons = winner
-    ? getWinnerReasons(winner, underdog)
+    ? getWinnerReasons(winner, loser)
     : [];
 
-  const comebackPlan = underdog
-    ? getUnderdogWinPlan(underdog, winner)
+  const comebackPlan = loser
+    ? getUnderdogWinPlan(loser, winner)
     : [];
-
-  const statRows = createBattleStatRows(first, second);
 
   elements.compareContent.innerHTML = `
-    <div class="battle-result" id="battleResult">
-      <div class="battle-result__background" aria-hidden="true">
-        <span class="battle-orb battle-orb--one"></span>
-        <span class="battle-orb battle-orb--two"></span>
-        <span class="battle-grid"></span>
+    <div
+      class="esports-result"
+      id="esportsBattleResult"
+      style="
+        --fighter-one:${firstColour};
+        --fighter-two:${secondColour};
+      "
+    >
+      <div class="esports-result__ambient" aria-hidden="true">
+        <span class="esports-glow esports-glow--left"></span>
+        <span class="esports-glow esports-glow--right"></span>
+        <span class="esports-grid-background"></span>
       </div>
 
-      <header class="battle-heading">
-        <span class="eyebrow">Stat-based showdown</span>
-        <h2>1 Vs 1</h2>
-        <p>
-          Base stats decide this result. Moves, held items, abilities,
-          typing, levels and player strategy can change a real battle.
-        </p>
+      <header class="esports-header">
+        <div>
+          <span class="esports-kicker">PokéFinder Battle Lab</span>
+          <h2>1 Vs 1 Analysis</h2>
+        </div>
+
+        <div class="esports-header__meta">
+          <span>Base-stat model</span>
+          <strong>6 categories analysed</strong>
+        </div>
       </header>
 
       <section
-        class="battle-arena ${isTie ? "battle-arena--tie" : ""}"
+        class="esports-stage"
         aria-label="${escapeHTML(result.headline)}"
       >
-        <div
-          class="fighter-card ${
-            firstIsWinner
-              ? "fighter-card--winner"
+        <article
+          class="esports-fighter esports-fighter--left ${
+            firstWins
+              ? "esports-fighter--winner"
               : isTie
-                ? "fighter-card--tie"
-                : "fighter-card--underdog"
+                ? "esports-fighter--tie"
+                : "esports-fighter--loser"
           }"
-          style="--fighter-colour:${getPrimaryTypeColour(first)}"
         >
-          ${
-            firstIsWinner
-              ? `
-                <div class="winner-crown" aria-hidden="true">
-                  <span>♛</span>
-                </div>
-              `
-              : ""
-          }
-
-          <div class="fighter-card__status">
-            <span class="fighter-number">
+          <div class="esports-fighter__topline">
+            <span class="esports-fighter__number">
               #${padId(first.id)}
             </span>
 
-            <span class="fighter-badge ${
-              firstIsWinner
-                ? "fighter-badge--winner"
-                : isTie
-                  ? "fighter-badge--tie"
-                  : "fighter-badge--challenger"
-            }">
+            <span class="esports-result-badge">
               ${
-                firstIsWinner
+                firstWins
                   ? "Winner"
                   : isTie
                     ? "Draw"
-                    : "Challenger"
+                    : "Contender"
               }
             </span>
           </div>
 
-          <div class="fighter-artwork">
-            <span class="fighter-aura" aria-hidden="true"></span>
+          <div class="esports-fighter__visual">
+            <span class="esports-fighter__ring"></span>
+            <span class="esports-fighter__scan"></span>
 
             <img
               src="${getArtwork(first)}"
               alt="${escapeHTML(formatName(first.name))}"
             >
+
+            ${
+              firstWins
+                ? `
+                  <span class="esports-winner-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48">
+                      <path
+                        d="M8 15l10 8 6-14 6 14 10-8-4 22H12L8 15Z"
+                        fill="currentColor"
+                      ></path>
+                    </svg>
+                  </span>
+                `
+                : ""
+            }
           </div>
 
-          <h3>${escapeHTML(formatName(first.name))}</h3>
+          <div class="esports-fighter__identity">
+            <span>Fighter one</span>
+            <h3>${escapeHTML(formatName(first.name))}</h3>
 
-          <div class="fighter-types">
-            ${renderTypeBadges(first.types)}
+            <div class="esports-type-list">
+              ${renderTypeBadges(first.types)}
+            </div>
           </div>
 
-          <div class="fighter-score">
-            <span>Base-stat power</span>
-            <strong>${firstTotal}</strong>
-          </div>
+          <div class="esports-power">
+            <div class="esports-power__label">
+              <span>Power rating</span>
+              <strong>${firstTotal}</strong>
+            </div>
 
-          <div
-            class="power-meter"
-            aria-label="Power score ${firstTotal}"
-          >
-            <span
-              style="--power-width:${firstScorePercentage}%"
-            ></span>
+            <div class="esports-power__track">
+              <i
+                style="
+                  --power-width:${Math.min(
+                    100,
+                    (firstTotal / 720) * 100
+                  )}%;
+                "
+              ></i>
+            </div>
           </div>
-        </div>
+        </article>
 
-        <div class="battle-versus" aria-hidden="true">
-          <span class="battle-versus__line"></span>
+        <div class="esports-versus" aria-hidden="true">
+          <span></span>
           <strong>VS</strong>
-          <span class="battle-versus__line"></span>
+          <span></span>
         </div>
 
-        <div
-          class="fighter-card ${
-            secondIsWinner
-              ? "fighter-card--winner"
+        <article
+          class="esports-fighter esports-fighter--right ${
+            secondWins
+              ? "esports-fighter--winner"
               : isTie
-                ? "fighter-card--tie"
-                : "fighter-card--underdog"
+                ? "esports-fighter--tie"
+                : "esports-fighter--loser"
           }"
-          style="--fighter-colour:${getPrimaryTypeColour(second)}"
         >
-          ${
-            secondIsWinner
-              ? `
-                <div class="winner-crown" aria-hidden="true">
-                  <span>♛</span>
-                </div>
-              `
-              : ""
-          }
-
-          <div class="fighter-card__status">
-            <span class="fighter-number">
+          <div class="esports-fighter__topline">
+            <span class="esports-fighter__number">
               #${padId(second.id)}
             </span>
 
-            <span class="fighter-badge ${
-              secondIsWinner
-                ? "fighter-badge--winner"
-                : isTie
-                  ? "fighter-badge--tie"
-                  : "fighter-badge--challenger"
-            }">
+            <span class="esports-result-badge">
               ${
-                secondIsWinner
+                secondWins
                   ? "Winner"
                   : isTie
                     ? "Draw"
-                    : "Challenger"
+                    : "Contender"
               }
             </span>
           </div>
 
-          <div class="fighter-artwork">
-            <span class="fighter-aura" aria-hidden="true"></span>
+          <div class="esports-fighter__visual">
+            <span class="esports-fighter__ring"></span>
+            <span class="esports-fighter__scan"></span>
 
             <img
               src="${getArtwork(second)}"
               alt="${escapeHTML(formatName(second.name))}"
             >
+
+            ${
+              secondWins
+                ? `
+                  <span class="esports-winner-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48">
+                      <path
+                        d="M8 15l10 8 6-14 6 14 10-8-4 22H12L8 15Z"
+                        fill="currentColor"
+                      ></path>
+                    </svg>
+                  </span>
+                `
+                : ""
+            }
           </div>
 
-          <h3>${escapeHTML(formatName(second.name))}</h3>
+          <div class="esports-fighter__identity">
+            <span>Fighter two</span>
+            <h3>${escapeHTML(formatName(second.name))}</h3>
 
-          <div class="fighter-types">
-            ${renderTypeBadges(second.types)}
+            <div class="esports-type-list">
+              ${renderTypeBadges(second.types)}
+            </div>
           </div>
 
-          <div class="fighter-score">
-            <span>Base-stat power</span>
-            <strong>${secondTotal}</strong>
-          </div>
+          <div class="esports-power">
+            <div class="esports-power__label">
+              <span>Power rating</span>
+              <strong>${secondTotal}</strong>
+            </div>
 
-          <div
-            class="power-meter"
-            aria-label="Power score ${secondTotal}"
-          >
-            <span
-              style="--power-width:${secondScorePercentage}%"
-            ></span>
+            <div class="esports-power__track">
+              <i
+                style="
+                  --power-width:${Math.min(
+                    100,
+                    (secondTotal / 720) * 100
+                  )}%;
+                "
+              ></i>
+            </div>
           </div>
-        </div>
-
-        ${
-          winner
-            ? createConfettiHTML(getPrimaryTypeColour(winner))
-            : ""
-        }
+        </article>
       </section>
 
-      <section class="victory-banner">
-        <div class="victory-banner__icon" aria-hidden="true">
-          ${isTie ? "=" : "★"}
+      <section class="esports-verdict">
+        <div class="esports-verdict__symbol">
+          ${
+            isTie
+              ? `
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    d="M12 18h24M12 30h24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                  ></path>
+                </svg>
+              `
+              : `
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path
+                    d="M24 4l5.2 12.4L43 17.7 32.5 27l3.2 13.5L24 33.4l-11.7 7.1L15.5 27 5 17.7l13.8-1.3L24 4Z"
+                    fill="currentColor"
+                  ></path>
+                </svg>
+              `
+          }
         </div>
 
-        <div>
-          <span class="victory-banner__label">
-            ${isTie ? "Final verdict" : "Battle winner"}
+        <div class="esports-verdict__copy">
+          <span>
+            ${isTie ? "Match result" : "Statistical winner"}
           </span>
 
           <h3>${escapeHTML(result.headline)}</h3>
-
           <p>${escapeHTML(result.explanation)}</p>
         </div>
+
+        <div class="esports-verdict__score">
+          <span>BST score</span>
+          <strong>${firstTotal}</strong>
+          <i>:</i>
+          <strong>${secondTotal}</strong>
+        </div>
+      </section>
+
+      <section class="esports-dashboard">
+        <article class="esports-panel esports-panel--radar">
+          <div class="esports-panel__heading">
+            <div>
+              <span>Performance map</span>
+              <h3>Stat radar</h3>
+            </div>
+
+            <div class="esports-radar-legend">
+              <span>
+                <i style="background:${firstColour}"></i>
+                ${escapeHTML(formatName(first.name))}
+              </span>
+
+              <span>
+                <i style="background:${secondColour}"></i>
+                ${escapeHTML(formatName(second.name))}
+              </span>
+            </div>
+          </div>
+
+          <div class="esports-radar-container">
+            <svg
+              class="esports-radar"
+              viewBox="0 0 ${radarSize} ${radarSize}"
+              role="img"
+              aria-label="Radar chart comparing the six base stats"
+            >
+              <defs>
+                <filter
+                  id="radarGlowOne"
+                  x="-30%"
+                  y="-30%"
+                  width="160%"
+                  height="160%"
+                >
+                  <feGaussianBlur
+                    stdDeviation="5"
+                    result="blur"
+                  ></feGaussianBlur>
+
+                  <feMerge>
+                    <feMergeNode in="blur"></feMergeNode>
+                    <feMergeNode in="SourceGraphic"></feMergeNode>
+                  </feMerge>
+                </filter>
+
+                <filter
+                  id="radarGlowTwo"
+                  x="-30%"
+                  y="-30%"
+                  width="160%"
+                  height="160%"
+                >
+                  <feGaussianBlur
+                    stdDeviation="5"
+                    result="blur"
+                  ></feGaussianBlur>
+
+                  <feMerge>
+                    <feMergeNode in="blur"></feMergeNode>
+                    <feMergeNode in="SourceGraphic"></feMergeNode>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              ${createRadarGrid()}
+              ${createRadarLabels()}
+
+              <polygon
+                points="${createStatPolygon(firstStats)}"
+                class="esports-radar-shape esports-radar-shape--one"
+                style="
+                  --radar-colour:${firstColour};
+                  filter:url(#radarGlowOne);
+                "
+              ></polygon>
+
+              <polygon
+                points="${createStatPolygon(secondStats)}"
+                class="esports-radar-shape esports-radar-shape--two"
+                style="
+                  --radar-colour:${secondColour};
+                  filter:url(#radarGlowTwo);
+                "
+              ></polygon>
+
+              ${firstStats
+                .map((value, index) => {
+                  const radius =
+                    Math.max(
+                      12,
+                      (value / statMaximum) * radarRadius
+                    );
+
+                  const point = polarPoint(index, radius);
+
+                  return `
+                    <circle
+                      cx="${point.x}"
+                      cy="${point.y}"
+                      r="4"
+                      class="esports-radar-point"
+                      style="
+                        --radar-colour:${firstColour};
+                        animation-delay:${0.65 + index * 0.06}s;
+                      "
+                    ></circle>
+                  `;
+                })
+                .join("")}
+
+              ${secondStats
+                .map((value, index) => {
+                  const radius =
+                    Math.max(
+                      12,
+                      (value / statMaximum) * radarRadius
+                    );
+
+                  const point = polarPoint(index, radius);
+
+                  return `
+                    <circle
+                      cx="${point.x}"
+                      cy="${point.y}"
+                      r="4"
+                      class="esports-radar-point"
+                      style="
+                        --radar-colour:${secondColour};
+                        animation-delay:${0.72 + index * 0.06}s;
+                      "
+                    ></circle>
+                  `;
+                })
+                .join("")}
+            </svg>
+          </div>
+        </article>
+
+        <article class="esports-panel esports-panel--stats">
+          <div class="esports-panel__heading">
+            <div>
+              <span>Head-to-head</span>
+              <h3>Stat breakdown</h3>
+            </div>
+          </div>
+
+          <div class="esports-stat-list">
+            ${first.stats
+              .map((stat, index) => {
+                const firstValue = stat.base_stat;
+                const secondValue =
+                  second.stats[index]?.base_stat ?? 0;
+
+                const maximum = Math.max(
+                  firstValue,
+                  secondValue,
+                  180
+                );
+
+                const firstPercentage =
+                  (firstValue / maximum) * 100;
+
+                const secondPercentage =
+                  (secondValue / maximum) * 100;
+
+                return `
+                  <div
+                    class="esports-stat-row"
+                    style="--row-delay:${index * 70}ms"
+                  >
+                    <div
+                      class="esports-stat-value esports-stat-value--left ${getStatWinner(
+                        firstValue,
+                        secondValue,
+                        "first"
+                      )}"
+                    >
+                      <strong>${firstValue}</strong>
+
+                      <span>
+                        <i
+                          style="
+                            --stat-width:${firstPercentage}%;
+                            --stat-colour:${firstColour};
+                          "
+                        ></i>
+                      </span>
+                    </div>
+
+                    <div class="esports-stat-name">
+                      ${escapeHTML(statNames[index])}
+                    </div>
+
+                    <div
+                      class="esports-stat-value esports-stat-value--right ${getStatWinner(
+                        firstValue,
+                        secondValue,
+                        "second"
+                      )}"
+                    >
+                      <span>
+                        <i
+                          style="
+                            --stat-width:${secondPercentage}%;
+                            --stat-colour:${secondColour};
+                          "
+                        ></i>
+                      </span>
+
+                      <strong>${secondValue}</strong>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </article>
       </section>
 
       ${
         winner
           ? `
-            <section class="battle-analysis-grid">
-              <article
-                class="battle-insight battle-insight--winner"
-              >
-                <div class="battle-insight__heading">
-                  <span
-                    class="insight-icon insight-icon--winner"
-                  >★</span>
+            <section class="esports-insights">
+              <article class="esports-insight-card">
+                <div class="esports-insight-card__heading">
+                  <span class="esports-insight-icon esports-insight-icon--winner">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="m12 3 2.6 5.6 6.1.8-4.5 4.3 1.1 6.1-5.3-3-5.3 3 1.1-6.1-4.5-4.3 6.1-.8L12 3Z"
+                        fill="currentColor"
+                      ></path>
+                    </svg>
+                  </span>
 
                   <div>
-                    <span>Why the result favours</span>
-                    <h3>${escapeHTML(formatName(winner.name))}</h3>
+                    <span>Winner analysis</span>
+                    <h3>
+                      Why ${escapeHTML(formatName(winner.name))} leads
+                    </h3>
                   </div>
                 </div>
 
-                <div class="reason-list">
+                <div class="esports-reason-list">
                   ${winnerReasons
                     .map(
                       (reason, index) => `
-                        <div
-                          class="reason-item"
-                          style="--reason-delay:${index * 90}ms"
-                        >
-                          <span>${index + 1}</span>
+                        <div class="esports-reason">
+                          <span>${String(index + 1).padStart(2, "0")}</span>
 
                           <div>
-                            <strong>
-                              ${escapeHTML(reason.title)}
-                            </strong>
-
+                            <strong>${escapeHTML(reason.title)}</strong>
                             <p>${escapeHTML(reason.description)}</p>
                           </div>
                         </div>
@@ -1737,48 +2127,38 @@ function showComparison() {
                 </div>
               </article>
 
-              <article
-                class="battle-insight battle-insight--comeback"
-              >
-                <div class="battle-insight__heading">
-                  <span
-                    class="insight-icon insight-icon--comeback"
-                  >↗</span>
+              <article class="esports-insight-card">
+                <div class="esports-insight-card__heading">
+                  <span class="esports-insight-icon esports-insight-icon--strategy">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M5 17 16 6M10 6h6v6"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
 
                   <div>
-                    <span>Comeback strategy</span>
+                    <span>Counter strategy</span>
                     <h3>
-                      How
-                      ${escapeHTML(formatName(underdog.name))}
-                      can win
+                      How ${escapeHTML(formatName(loser.name))} can win
                     </h3>
                   </div>
                 </div>
 
-                <p class="comeback-intro">
-                  Lower base stats do not make victory impossible.
-                  ${escapeHTML(formatName(underdog.name))} needs to
-                  change the conditions instead of fighting a direct
-                  stat battle.
-                </p>
-
-                <div class="comeback-list">
+                <div class="esports-reason-list">
                   ${comebackPlan
                     .map(
                       (tip, index) => `
-                        <div
-                          class="comeback-step"
-                          style="--reason-delay:${index * 100}ms"
-                        >
-                          <span class="comeback-step__number">
-                            ${String(index + 1).padStart(2, "0")}
-                          </span>
+                        <div class="esports-reason">
+                          <span>${String(index + 1).padStart(2, "0")}</span>
 
                           <div>
-                            <strong>
-                              ${escapeHTML(tip.title)}
-                            </strong>
-
+                            <strong>${escapeHTML(tip.title)}</strong>
                             <p>${escapeHTML(tip.description)}</p>
                           </div>
                         </div>
@@ -1786,144 +2166,55 @@ function showComparison() {
                     )
                     .join("")}
                 </div>
-
-                <div class="strategy-warning">
-                  <strong>Strategy note</strong>
-                  <span>
-                    This is tactical guidance, not a guaranteed
-                    outcome. Legal moves and available items depend on
-                    the game and battle format.
-                  </span>
-                </div>
               </article>
             </section>
           `
           : ""
       }
 
-      <section class="stat-showdown">
-        <div class="stat-showdown__heading">
-          <div>
-            <span class="eyebrow">Category breakdown</span>
-            <h3>Where each fighter wins</h3>
-          </div>
+      <footer class="esports-footer">
+        <p>
+          This comparison uses base stats only. Types, levels, moves,
+          abilities, held items and battle format can change the outcome.
+        </p>
 
-          <div class="stat-showdown__legend">
-            <span>
-              <i class="legend-dot legend-dot--winner"></i>
-              Higher stat
-            </span>
+        <div class="esports-actions">
+          <button
+            class="secondary-button"
+            id="replayBattleButton"
+            type="button"
+          >
+            Replay reveal
+          </button>
 
-            <span>
-              <i class="legend-dot legend-dot--tie"></i>
-              Equal stat
-            </span>
-          </div>
+          <button
+            class="secondary-button"
+            id="swapOpponentButton"
+            type="button"
+          >
+            Change opponent
+          </button>
+
+          <button
+            class="primary-button"
+            id="newOneVsOneButton"
+            type="button"
+          >
+            New 1 Vs 1
+          </button>
         </div>
-
-        <div class="stat-battle-table">
-          <div class="stat-table-header">
-            <strong>Stat</strong>
-            <strong>${escapeHTML(formatName(first.name))}</strong>
-            <strong>${escapeHTML(formatName(second.name))}</strong>
-          </div>
-
-          ${statRows
-            .map(
-              row => `
-                <div class="stat-battle-row">
-                  <div class="stat-battle-row__label">
-                    <span>${escapeHTML(row.label)}</span>
-                  </div>
-
-                  <div
-                    class="stat-value ${
-                      row.firstValue > row.secondValue
-                        ? "stat-value--winner"
-                        : row.firstValue === row.secondValue
-                          ? "stat-value--tie"
-                          : ""
-                    }"
-                  >
-                    <strong>${row.firstValue}</strong>
-
-                    <span class="mini-stat-bar">
-                      <i
-                        style="
-                          --mini-width:${Math.min(
-                            (row.firstValue / row.maximum) * 100,
-                            100
-                          )}%;
-                          --mini-colour:${getPrimaryTypeColour(first)};
-                        "
-                      ></i>
-                    </span>
-                  </div>
-
-                  <div
-                    class="stat-value ${
-                      row.secondValue > row.firstValue
-                        ? "stat-value--winner"
-                        : row.secondValue === row.firstValue
-                          ? "stat-value--tie"
-                          : ""
-                    }"
-                  >
-                    <strong>${row.secondValue}</strong>
-
-                    <span class="mini-stat-bar">
-                      <i
-                        style="
-                          --mini-width:${Math.min(
-                            (row.secondValue / row.maximum) * 100,
-                            100
-                          )}%;
-                          --mini-colour:${getPrimaryTypeColour(second)};
-                        "
-                      ></i>
-                    </span>
-                  </div>
-                </div>
-              `
-            )
-            .join("")}
-        </div>
-      </section>
-
-      <div class="battle-actions">
-        <button
-          class="primary-button"
-          id="newOneVsOneButton"
-          type="button"
-        >
-          New 1 Vs 1
-        </button>
-
-        <button
-          class="secondary-button"
-          id="swapOpponentButton"
-          type="button"
-        >
-          Change opponent
-        </button>
-
-        <button
-          class="secondary-button"
-          id="replayBattleButton"
-          type="button"
-        >
-          Replay animation
-        </button>
-      </div>
+      </footer>
     </div>
   `;
 
   openDialog(elements.compareDialog);
 
   requestAnimationFrame(() => {
-    elements.compareContent
-      .querySelector("#battleResult")
-      ?.classList.add("battle-result--visible");
+    requestAnimationFrame(() => {
+      elements.compareContent
+        .querySelector("#esportsBattleResult")
+        ?.classList.add("esports-result--ready");
+    });
   });
 
   elements.compareContent
@@ -1946,9 +2237,24 @@ function showComparison() {
 
   elements.compareContent
     .querySelector("#replayBattleButton")
-    .addEventListener("click", replayBattleAnimation);
-}
+    .addEventListener("click", () => {
+      const resultElement =
+        elements.compareContent.querySelector(
+          "#esportsBattleResult"
+        );
 
+      if (!resultElement) {
+        return;
+      }
+
+      resultElement.classList.remove("esports-result--ready");
+      void resultElement.offsetWidth;
+
+      requestAnimationFrame(() => {
+        resultElement.classList.add("esports-result--ready");
+      });
+    });
+}
 function calculateOneVsOneResult(first, second) {
   const firstTotal = getStatTotal(first);
   const secondTotal = getStatTotal(second);
