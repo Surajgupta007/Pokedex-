@@ -58,6 +58,7 @@ const elements = {
   grid: document.querySelector("#pokemonGrid"),
   searchForm: document.querySelector("#searchForm"),
   searchInput: document.querySelector("#searchInput"),
+  searchButton: null,
   typeFilter: document.querySelector("#typeFilter"),
   generationFilter: document.querySelector("#generationFilter"),
   sortFilter: document.querySelector("#sortFilter"),
@@ -84,6 +85,8 @@ const elements = {
   mobileMenuButton: document.querySelector("#mobileMenuButton"),
   navActions: document.querySelector("#navActions")
 };
+
+elements.searchButton = elements.searchForm.querySelector("button");
 
 document.addEventListener("DOMContentLoaded", initialise);
 
@@ -136,8 +139,12 @@ function updateComparisonLabels() {
 
 function bindEvents() {
   elements.searchForm.addEventListener("submit", handleSearch);
+  elements.searchInput.addEventListener("search", handleSearch);
   elements.typeFilter.addEventListener("change", updateFilters);
-  elements.generationFilter.addEventListener("change", handleGenerationChange);
+  elements.generationFilter.addEventListener(
+    "change",
+    handleGenerationChange
+  );
   elements.sortFilter.addEventListener("change", updateFilters);
   elements.loadMore.addEventListener("click", loadMore);
   elements.clearFilters.addEventListener("click", resetFilters);
@@ -149,7 +156,10 @@ function bindEvents() {
 
   elements.mobileMenuButton.addEventListener("click", () => {
     const open = elements.navActions.classList.toggle("open");
-    elements.mobileMenuButton.setAttribute("aria-expanded", String(open));
+    elements.mobileMenuButton.setAttribute(
+      "aria-expanded",
+      String(open)
+    );
   });
 
   document.querySelectorAll("[data-view]").forEach(button => {
@@ -166,13 +176,17 @@ function bindEvents() {
     });
   });
 
-  document.querySelector("[data-close-dialog]").addEventListener("click", () => {
-    elements.pokemonDialog.close();
-  });
+  document
+    .querySelector("[data-close-dialog]")
+    .addEventListener("click", () => {
+      elements.pokemonDialog.close();
+    });
 
-  document.querySelector("[data-close-compare]").addEventListener("click", () => {
-    elements.compareDialog.close();
-  });
+  document
+    .querySelector("[data-close-compare]")
+    .addEventListener("click", () => {
+      elements.compareDialog.close();
+    });
 
   [elements.pokemonDialog, elements.compareDialog].forEach(dialog => {
     dialog.addEventListener("click", event => {
@@ -286,7 +300,9 @@ function createTypeOptions() {
 }
 
 async function handleSearch(event) {
-  event.preventDefault();
+  if (event && typeof event.preventDefault === "function") {
+    event.preventDefault();
+  }
 
   const originalQuery = elements.searchInput.value.trim();
 
@@ -304,7 +320,9 @@ async function handleSearch(event) {
     const id = Number(numericQuery);
 
     if (id < 1 || id > MAX_POKEMON) {
-      showToast(`Enter a Pokédex number from 1 to ${MAX_POKEMON}.`);
+      showToast(
+        `Enter a Pokédex number from 1 to ${MAX_POKEMON}.`
+      );
       return;
     }
 
@@ -312,10 +330,11 @@ async function handleSearch(event) {
     return;
   }
 
-  elements.searchForm.querySelector("button").disabled = true;
-  elements.searchForm.querySelector("button").textContent = "Finding...";
+  setSearchLoading(true);
 
   try {
+    await loadPokemonNameIndex();
+
     const matches = await findClosestPokemonNames(originalQuery, 5);
 
     if (!matches.length) {
@@ -325,7 +344,7 @@ async function handleSearch(event) {
 
     const bestMatch = matches[0];
 
-    await runResolvedSearch(bestMatch.name, originalQuery);
+    await runResolvedSearch(bestMatch.id, originalQuery);
 
     const normalisedOriginal = normaliseSearchTerm(originalQuery);
 
@@ -338,9 +357,21 @@ async function handleSearch(event) {
     console.error(error);
     showToast("The Pokémon search could not be completed.");
   } finally {
-    elements.searchForm.querySelector("button").disabled = false;
-    elements.searchForm.querySelector("button").textContent = "Search";
+    setSearchLoading(false);
   }
+}
+
+function setSearchLoading(isLoading) {
+  if (!elements.searchButton) {
+    return;
+  }
+
+  elements.searchButton.disabled = isLoading;
+  elements.searchButton.textContent = isLoading
+    ? "Searching..."
+    : "Search";
+
+  elements.searchInput.disabled = isLoading;
 }
 
 async function runResolvedSearch(identifier, originalQuery) {
@@ -624,7 +655,9 @@ function createPokemonCard(pokemon) {
         <button
           class="favorite-button ${favourite ? "active" : ""}"
           type="button"
-          aria-label="${favourite ? "Remove from" : "Add to"} favourites"
+          aria-label="${
+            favourite ? "Remove from" : "Add to"
+          } favourites"
           aria-pressed="${favourite}"
         >
           ${favourite ? "♥" : "♡"}
@@ -634,7 +667,9 @@ function createPokemonCard(pokemon) {
       <button
         class="pokemon-open-button"
         type="button"
-        aria-label="View ${escapeHTML(formatName(pokemon.name))} details"
+        aria-label="View ${escapeHTML(
+          formatName(pokemon.name)
+        )} details"
         style="
           width:100%;
           padding:0;
@@ -706,7 +741,8 @@ function renderActiveFilter() {
         normaliseSearchTerm(state.search)
     ) {
       filters.push(
-        `“${state.matchedSearchName}” matched with ${formatName(state.search)}`
+        `“${state.matchedSearchName}” matched with ` +
+          `${formatName(state.search)}`
       );
     } else {
       filters.push(`Search: “${formatName(state.search)}”`);
@@ -839,7 +875,9 @@ function updateCompareTray() {
 
       <button
         type="button"
-        aria-label="Remove ${escapeHTML(formatName(pokemon.name))}"
+        aria-label="Remove ${escapeHTML(
+          formatName(pokemon.name)
+        )}"
       >
         ×
       </button>
@@ -1211,8 +1249,7 @@ function showOneVsOneSelector(selectedPokemon = null) {
           font-size:0.86rem;
         "
       >
-        You can enter an approximate spelling, such as
-        “charzard” or “pikchu”.
+        Enter an approximate spelling such as “charzard” or “pikchu”.
       </p>
 
       <div
@@ -1429,164 +1466,431 @@ function showComparison() {
   const [first, second] = pokemon;
   const result = calculateOneVsOneResult(first, second);
 
-  const comparisonRows = [
-    [
-      "Height",
-      `${first.height / 10} m`,
-      `${second.height / 10} m`,
-      first.height,
-      second.height
-    ],
-    [
-      "Weight",
-      `${first.weight / 10} kg`,
-      `${second.weight / 10} kg`,
-      first.weight,
-      second.weight
-    ],
-    [
-      "Base experience",
-      first.base_experience ?? "Unknown",
-      second.base_experience ?? "Unknown",
-      first.base_experience ?? 0,
-      second.base_experience ?? 0
-    ],
-    [
-      "Base-stat total",
-      getStatTotal(first),
-      getStatTotal(second),
-      getStatTotal(first),
-      getStatTotal(second)
-    ],
-    ...first.stats.map((stat, index) => [
-      formatName(stat.stat.name),
-      stat.base_stat,
-      second.stats[index].base_stat,
-      stat.base_stat,
-      second.stats[index].base_stat
-    ])
-  ];
+  const firstTotal = getStatTotal(first);
+  const secondTotal = getStatTotal(second);
+  const highestTotal = Math.max(firstTotal, secondTotal, 1);
+
+  const firstScorePercentage = Math.max(
+    8,
+    Math.round((firstTotal / highestTotal) * 100)
+  );
+
+  const secondScorePercentage = Math.max(
+    8,
+    Math.round((secondTotal / highestTotal) * 100)
+  );
+
+  const firstIsWinner = result.winner?.id === first.id;
+  const secondIsWinner = result.winner?.id === second.id;
+  const isTie = !result.winner;
+
+  const winner = result.winner;
+  const underdog = winner
+    ? winner.id === first.id
+      ? second
+      : first
+    : null;
+
+  const winnerReasons = winner
+    ? getWinnerReasons(winner, underdog)
+    : [];
+
+  const comebackPlan = underdog
+    ? getUnderdogWinPlan(underdog, winner)
+    : [];
+
+  const statRows = createBattleStatRows(first, second);
 
   elements.compareContent.innerHTML = `
-    <div class="comparison">
-      <span class="eyebrow">Stat-based showdown</span>
-      <h2>1 Vs 1</h2>
-
-      <div
-        style="
-          margin-bottom:25px;
-          padding:22px;
-          border:1px solid var(--border);
-          border-radius:20px;
-          background:
-            linear-gradient(
-              135deg,
-              var(--accent-soft),
-              var(--surface-muted)
-            );
-          text-align:center;
-        "
-      >
-        <span
-          style="
-            color:var(--muted);
-            font-size:0.78rem;
-            font-weight:800;
-            letter-spacing:0.12em;
-            text-transform:uppercase;
-          "
-        >
-          Result
-        </span>
-
-        <h3
-          style="
-            margin:8px 0 5px;
-            font-family:'Space Grotesk',sans-serif;
-            font-size:1.7rem;
-          "
-        >
-          ${escapeHTML(result.headline)}
-        </h3>
-
-        <p
-          style="
-            margin:0;
-            color:var(--muted);
-          "
-        >
-          ${escapeHTML(result.explanation)}
-        </p>
+    <div class="battle-result" id="battleResult">
+      <div class="battle-result__background" aria-hidden="true">
+        <span class="battle-orb battle-orb--one"></span>
+        <span class="battle-orb battle-orb--two"></span>
+        <span class="battle-grid"></span>
       </div>
 
-      <div class="comparison-grid">
-        <div class="comparison-cell label">
-          Pokémon
+      <header class="battle-heading">
+        <span class="eyebrow">Stat-based showdown</span>
+        <h2>1 Vs 1</h2>
+        <p>
+          Base stats decide this result. Moves, held items, abilities,
+          typing, levels and player strategy can change a real battle.
+        </p>
+      </header>
+
+      <section
+        class="battle-arena ${isTie ? "battle-arena--tie" : ""}"
+        aria-label="${escapeHTML(result.headline)}"
+      >
+        <div
+          class="fighter-card ${
+            firstIsWinner
+              ? "fighter-card--winner"
+              : isTie
+                ? "fighter-card--tie"
+                : "fighter-card--underdog"
+          }"
+          style="--fighter-colour:${getPrimaryTypeColour(first)}"
+        >
+          ${
+            firstIsWinner
+              ? `
+                <div class="winner-crown" aria-hidden="true">
+                  <span>♛</span>
+                </div>
+              `
+              : ""
+          }
+
+          <div class="fighter-card__status">
+            <span class="fighter-number">
+              #${padId(first.id)}
+            </span>
+
+            <span class="fighter-badge ${
+              firstIsWinner
+                ? "fighter-badge--winner"
+                : isTie
+                  ? "fighter-badge--tie"
+                  : "fighter-badge--challenger"
+            }">
+              ${
+                firstIsWinner
+                  ? "Winner"
+                  : isTie
+                    ? "Draw"
+                    : "Challenger"
+              }
+            </span>
+          </div>
+
+          <div class="fighter-artwork">
+            <span class="fighter-aura" aria-hidden="true"></span>
+
+            <img
+              src="${getArtwork(first)}"
+              alt="${escapeHTML(formatName(first.name))}"
+            >
+          </div>
+
+          <h3>${escapeHTML(formatName(first.name))}</h3>
+
+          <div class="fighter-types">
+            ${renderTypeBadges(first.types)}
+          </div>
+
+          <div class="fighter-score">
+            <span>Base-stat power</span>
+            <strong>${firstTotal}</strong>
+          </div>
+
+          <div
+            class="power-meter"
+            aria-label="Power score ${firstTotal}"
+          >
+            <span
+              style="--power-width:${firstScorePercentage}%"
+            ></span>
+          </div>
         </div>
 
-        ${pokemon
-          .map(
-            item => `
-              <div class="comparison-cell comparison-head">
-                <img
-                  src="${getArtwork(item)}"
-                  alt="${escapeHTML(formatName(item.name))}"
-                >
+        <div class="battle-versus" aria-hidden="true">
+          <span class="battle-versus__line"></span>
+          <strong>VS</strong>
+          <span class="battle-versus__line"></span>
+        </div>
 
-                <strong>
-                  ${escapeHTML(formatName(item.name))}
-                </strong>
+        <div
+          class="fighter-card ${
+            secondIsWinner
+              ? "fighter-card--winner"
+              : isTie
+                ? "fighter-card--tie"
+                : "fighter-card--underdog"
+          }"
+          style="--fighter-colour:${getPrimaryTypeColour(second)}"
+        >
+          ${
+            secondIsWinner
+              ? `
+                <div class="winner-crown" aria-hidden="true">
+                  <span>♛</span>
+                </div>
+              `
+              : ""
+          }
 
-                <span>#${padId(item.id)}</span>
-              </div>
-            `
-          )
-          .join("")}
+          <div class="fighter-card__status">
+            <span class="fighter-number">
+              #${padId(second.id)}
+            </span>
 
-        ${comparisonRows
-          .map(row => {
-            const [
-              label,
-              firstDisplay,
-              secondDisplay,
-              firstValue,
-              secondValue
-            ] = row;
+            <span class="fighter-badge ${
+              secondIsWinner
+                ? "fighter-badge--winner"
+                : isTie
+                  ? "fighter-badge--tie"
+                  : "fighter-badge--challenger"
+            }">
+              ${
+                secondIsWinner
+                  ? "Winner"
+                  : isTie
+                    ? "Draw"
+                    : "Challenger"
+              }
+            </span>
+          </div>
 
-            return `
-              <div class="comparison-cell label">
-                ${escapeHTML(String(label))}
-              </div>
+          <div class="fighter-artwork">
+            <span class="fighter-aura" aria-hidden="true"></span>
 
-              <div
-                class="comparison-cell ${
-                  firstValue > secondValue ? "winner" : ""
-                }"
+            <img
+              src="${getArtwork(second)}"
+              alt="${escapeHTML(formatName(second.name))}"
+            >
+          </div>
+
+          <h3>${escapeHTML(formatName(second.name))}</h3>
+
+          <div class="fighter-types">
+            ${renderTypeBadges(second.types)}
+          </div>
+
+          <div class="fighter-score">
+            <span>Base-stat power</span>
+            <strong>${secondTotal}</strong>
+          </div>
+
+          <div
+            class="power-meter"
+            aria-label="Power score ${secondTotal}"
+          >
+            <span
+              style="--power-width:${secondScorePercentage}%"
+            ></span>
+          </div>
+        </div>
+
+        ${
+          winner
+            ? createConfettiHTML(getPrimaryTypeColour(winner))
+            : ""
+        }
+      </section>
+
+      <section class="victory-banner">
+        <div class="victory-banner__icon" aria-hidden="true">
+          ${isTie ? "=" : "★"}
+        </div>
+
+        <div>
+          <span class="victory-banner__label">
+            ${isTie ? "Final verdict" : "Battle winner"}
+          </span>
+
+          <h3>${escapeHTML(result.headline)}</h3>
+
+          <p>${escapeHTML(result.explanation)}</p>
+        </div>
+      </section>
+
+      ${
+        winner
+          ? `
+            <section class="battle-analysis-grid">
+              <article
+                class="battle-insight battle-insight--winner"
               >
-                ${escapeHTML(String(firstDisplay))}
-              </div>
+                <div class="battle-insight__heading">
+                  <span
+                    class="insight-icon insight-icon--winner"
+                  >★</span>
 
-              <div
-                class="comparison-cell ${
-                  secondValue > firstValue ? "winner" : ""
-                }"
+                  <div>
+                    <span>Why the result favours</span>
+                    <h3>${escapeHTML(formatName(winner.name))}</h3>
+                  </div>
+                </div>
+
+                <div class="reason-list">
+                  ${winnerReasons
+                    .map(
+                      (reason, index) => `
+                        <div
+                          class="reason-item"
+                          style="--reason-delay:${index * 90}ms"
+                        >
+                          <span>${index + 1}</span>
+
+                          <div>
+                            <strong>
+                              ${escapeHTML(reason.title)}
+                            </strong>
+
+                            <p>${escapeHTML(reason.description)}</p>
+                          </div>
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>
+              </article>
+
+              <article
+                class="battle-insight battle-insight--comeback"
               >
-                ${escapeHTML(String(secondDisplay))}
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
+                <div class="battle-insight__heading">
+                  <span
+                    class="insight-icon insight-icon--comeback"
+                  >↗</span>
 
-      <div
-        style="
-          display:flex;
-          flex-wrap:wrap;
-          justify-content:center;
-          gap:10px;
-          margin-top:24px;
-        "
-      >
+                  <div>
+                    <span>Comeback strategy</span>
+                    <h3>
+                      How
+                      ${escapeHTML(formatName(underdog.name))}
+                      can win
+                    </h3>
+                  </div>
+                </div>
+
+                <p class="comeback-intro">
+                  Lower base stats do not make victory impossible.
+                  ${escapeHTML(formatName(underdog.name))} needs to
+                  change the conditions instead of fighting a direct
+                  stat battle.
+                </p>
+
+                <div class="comeback-list">
+                  ${comebackPlan
+                    .map(
+                      (tip, index) => `
+                        <div
+                          class="comeback-step"
+                          style="--reason-delay:${index * 100}ms"
+                        >
+                          <span class="comeback-step__number">
+                            ${String(index + 1).padStart(2, "0")}
+                          </span>
+
+                          <div>
+                            <strong>
+                              ${escapeHTML(tip.title)}
+                            </strong>
+
+                            <p>${escapeHTML(tip.description)}</p>
+                          </div>
+                        </div>
+                      `
+                    )
+                    .join("")}
+                </div>
+
+                <div class="strategy-warning">
+                  <strong>Strategy note</strong>
+                  <span>
+                    This is tactical guidance, not a guaranteed
+                    outcome. Legal moves and available items depend on
+                    the game and battle format.
+                  </span>
+                </div>
+              </article>
+            </section>
+          `
+          : ""
+      }
+
+      <section class="stat-showdown">
+        <div class="stat-showdown__heading">
+          <div>
+            <span class="eyebrow">Category breakdown</span>
+            <h3>Where each fighter wins</h3>
+          </div>
+
+          <div class="stat-showdown__legend">
+            <span>
+              <i class="legend-dot legend-dot--winner"></i>
+              Higher stat
+            </span>
+
+            <span>
+              <i class="legend-dot legend-dot--tie"></i>
+              Equal stat
+            </span>
+          </div>
+        </div>
+
+        <div class="stat-battle-table">
+          <div class="stat-table-header">
+            <strong>Stat</strong>
+            <strong>${escapeHTML(formatName(first.name))}</strong>
+            <strong>${escapeHTML(formatName(second.name))}</strong>
+          </div>
+
+          ${statRows
+            .map(
+              row => `
+                <div class="stat-battle-row">
+                  <div class="stat-battle-row__label">
+                    <span>${escapeHTML(row.label)}</span>
+                  </div>
+
+                  <div
+                    class="stat-value ${
+                      row.firstValue > row.secondValue
+                        ? "stat-value--winner"
+                        : row.firstValue === row.secondValue
+                          ? "stat-value--tie"
+                          : ""
+                    }"
+                  >
+                    <strong>${row.firstValue}</strong>
+
+                    <span class="mini-stat-bar">
+                      <i
+                        style="
+                          --mini-width:${Math.min(
+                            (row.firstValue / row.maximum) * 100,
+                            100
+                          )}%;
+                          --mini-colour:${getPrimaryTypeColour(first)};
+                        "
+                      ></i>
+                    </span>
+                  </div>
+
+                  <div
+                    class="stat-value ${
+                      row.secondValue > row.firstValue
+                        ? "stat-value--winner"
+                        : row.secondValue === row.firstValue
+                          ? "stat-value--tie"
+                          : ""
+                    }"
+                  >
+                    <strong>${row.secondValue}</strong>
+
+                    <span class="mini-stat-bar">
+                      <i
+                        style="
+                          --mini-width:${Math.min(
+                            (row.secondValue / row.maximum) * 100,
+                            100
+                          )}%;
+                          --mini-colour:${getPrimaryTypeColour(second)};
+                        "
+                      ></i>
+                    </span>
+                  </div>
+                </div>
+              `
+            )
+            .join("")}
+        </div>
+      </section>
+
+      <div class="battle-actions">
         <button
           class="primary-button"
           id="newOneVsOneButton"
@@ -1602,24 +1906,25 @@ function showComparison() {
         >
           Change opponent
         </button>
-      </div>
 
-      <p
-        style="
-          margin:18px 0 0;
-          color:var(--muted);
-          font-size:0.78rem;
-          text-align:center;
-        "
-      >
-        The result compares base stats only. Pokémon types, moves,
-        abilities, levels and battle conditions can change a real
-        battle outcome.
-      </p>
+        <button
+          class="secondary-button"
+          id="replayBattleButton"
+          type="button"
+        >
+          Replay animation
+        </button>
+      </div>
     </div>
   `;
 
   openDialog(elements.compareDialog);
+
+  requestAnimationFrame(() => {
+    elements.compareContent
+      .querySelector("#battleResult")
+      ?.classList.add("battle-result--visible");
+  });
 
   elements.compareContent
     .querySelector("#newOneVsOneButton")
@@ -1638,6 +1943,10 @@ function showComparison() {
       updateCompareTray();
       showOneVsOneSelector(first);
     });
+
+  elements.compareContent
+    .querySelector("#replayBattleButton")
+    .addEventListener("click", replayBattleAnimation);
 }
 
 function calculateOneVsOneResult(first, second) {
@@ -1678,8 +1987,7 @@ function calculateOneVsOneResult(first, second) {
 
     return {
       winner: categoryWinner,
-      headline:
-        `${formatName(categoryWinner.name)} wins by stat categories`,
+      headline: `${formatName(categoryWinner.name)} wins by stat categories`,
       explanation:
         `Both Pokémon have a base-stat total of ${firstTotal}, but ` +
         `${formatName(categoryWinner.name)} wins more individual ` +
@@ -1711,6 +2019,310 @@ function calculateOneVsOneResult(first, second) {
       `${loserCategoryCount}` +
       `${tiedStats ? `, with ${tiedStats} tied.` : "."}`
   };
+}
+
+function getPrimaryTypeColour(pokemon) {
+  const primaryType = pokemon.types[0]?.type?.name;
+  return TYPE_COLORS[primaryType] || "#64748b";
+}
+
+function createBattleStatRows(first, second) {
+  return first.stats.map((stat, index) => {
+    const firstValue = stat.base_stat;
+    const secondValue = second.stats[index]?.base_stat ?? 0;
+
+    return {
+      label: formatBattleStatName(stat.stat.name),
+      firstValue,
+      secondValue,
+      maximum: Math.max(firstValue, secondValue, 180)
+    };
+  });
+}
+
+function formatBattleStatName(statName) {
+  const names = {
+    hp: "HP",
+    attack: "Attack",
+    defense: "Defence",
+    "special-attack": "Sp. Attack",
+    "special-defense": "Sp. Defence",
+    speed: "Speed"
+  };
+
+  return names[statName] || formatName(statName);
+}
+
+function getPokemonStat(pokemon, statName) {
+  return (
+    pokemon.stats.find(stat => stat.stat.name === statName)?.base_stat ||
+    0
+  );
+}
+
+function getWinnerReasons(winner, underdog) {
+  const winnerTotal = getStatTotal(winner);
+  const underdogTotal = getStatTotal(underdog);
+  const difference = winnerTotal - underdogTotal;
+
+  const statAdvantages = winner.stats
+    .map((stat, index) => {
+      const opponentStat =
+        underdog.stats[index]?.base_stat || 0;
+
+      return {
+        name: formatBattleStatName(stat.stat.name),
+        winnerValue: stat.base_stat,
+        opponentValue: opponentStat,
+        difference: stat.base_stat - opponentStat
+      };
+    })
+    .filter(stat => stat.difference > 0)
+    .sort((a, b) => b.difference - a.difference);
+
+  const reasons = [
+    {
+      title: `${difference}-point base-stat advantage`,
+      description:
+        `${formatName(winner.name)} has ${winnerTotal} total base-stat ` +
+        `points compared with ${formatName(underdog.name)} at ` +
+        `${underdogTotal}. This gives it more raw power across the battle.`
+    }
+  ];
+
+  statAdvantages.slice(0, 2).forEach(stat => {
+    reasons.push({
+      title: `Stronger ${stat.name}`,
+      description:
+        `${formatName(winner.name)} leads ${stat.winnerValue} to ` +
+        `${stat.opponentValue}, a ${stat.difference}-point advantage ` +
+        `in ${stat.name.toLowerCase()}.`
+    });
+  });
+
+  if (reasons.length < 3) {
+    reasons.push({
+      title: "More consistent stat profile",
+      description:
+        `${formatName(winner.name)} has fewer obvious statistical ` +
+        `weak points, making it more reliable in a direct comparison.`
+    });
+  }
+
+  return reasons.slice(0, 3);
+}
+
+function getUnderdogWinPlan(underdog, winner) {
+  const specialPlans = getSpecialPokemonStrategy(underdog, winner);
+
+  if (specialPlans.length) {
+    return specialPlans;
+  }
+
+  const underdogSpeed = getPokemonStat(underdog, "speed");
+  const winnerSpeed = getPokemonStat(winner, "speed");
+
+  const underdogAttack = getPokemonStat(underdog, "attack");
+  const underdogSpecialAttack =
+    getPokemonStat(underdog, "special-attack");
+
+  const winnerDefense = getPokemonStat(winner, "defense");
+  const winnerSpecialDefense =
+    getPokemonStat(winner, "special-defense");
+
+  const plan = [];
+
+  if (underdogSpeed > winnerSpeed) {
+    plan.push({
+      title: "Use the first-turn advantage",
+      description:
+        `${formatName(underdog.name)} is faster on base stats, so it ` +
+        `should apply damage, status or setup before ` +
+        `${formatName(winner.name)} can respond.`
+    });
+  } else {
+    plan.push({
+      title: "Control the opponent's speed",
+      description:
+        `Because ${formatName(winner.name)} is at least as fast, use ` +
+        `paralysis, priority moves, speed boosts or a Choice Scarf to ` +
+        `change the turn order.`
+    });
+  }
+
+  if (
+    underdogSpecialAttack > underdogAttack &&
+    winnerSpecialDefense < winnerDefense
+  ) {
+    plan.push({
+      title: "Attack the weaker special side",
+      description:
+        `${formatName(underdog.name)} is better suited to special ` +
+        `attacks, while ${formatName(winner.name)} has lower special ` +
+        `defence than physical defence. Focus damage there.`
+    });
+  } else if (
+    underdogAttack >= underdogSpecialAttack &&
+    winnerDefense <= winnerSpecialDefense
+  ) {
+    plan.push({
+      title: "Pressure the physical defence",
+      description:
+        `${formatName(underdog.name)} should favour strong physical ` +
+        `moves because ${formatName(winner.name)} is more vulnerable ` +
+        `on that defensive side.`
+    });
+  } else {
+    plan.push({
+      title: "Target the weaker defensive stat",
+      description:
+        `Choose physical or special attacks according to ` +
+        `${formatName(winner.name)}'s weaker defence instead of simply ` +
+        `using the move with the highest displayed power.`
+    });
+  }
+
+  plan.push({
+    title: "Win through preparation, not raw stats",
+    description:
+      `Use type-effective moves, a suitable held item, status effects ` +
+      `or setup moves. These factors are not included in the base-stat ` +
+      `score and can overcome a statistical disadvantage.`
+  });
+
+  return plan;
+}
+
+function getSpecialPokemonStrategy(underdog, winner) {
+  const name = underdog.name;
+
+  if (name === "pikachu") {
+    return [
+      {
+        title: "Use Light Ball to remove the power gap",
+        description:
+          `Light Ball doubles Pikachu's Attack and Special Attack in ` +
+          `supported games. That boost is not included in its base-stat ` +
+          `total and can make Pikachu hit much harder than 320 BST suggests.`
+      },
+      {
+        title: "Control the fight with paralysis",
+        description:
+          `Nuzzle or Thunder Wave can reduce ${formatName(winner.name)}'s ` +
+          `effective speed and create missed turns. Pikachu should avoid ` +
+          `taking a clean hit whenever possible.`
+      },
+      {
+        title: "Finish with the correct damage option",
+        description:
+          `Use a strong STAB move such as Volt Tackle or Thunderbolt when ` +
+          `Electric damage is effective. Coverage moves, Encore or a ` +
+          `Focus Sash can help Pikachu survive or disrupt a predictable turn.`
+      }
+    ];
+  }
+
+  if (name === "ditto") {
+    return [
+      {
+        title: "Transform into the stronger opponent",
+        description:
+          `Ditto can copy ${formatName(winner.name)}'s form, moves and ` +
+          `most battle stats, making its low displayed base-stat total ` +
+          `misleading in a real battle.`
+      },
+      {
+        title: "Use Imposter for immediate pressure",
+        description:
+          `If the battle format allows the Imposter ability, Ditto can ` +
+          `transform as it enters instead of spending a turn on Transform.`
+      },
+      {
+        title: "Carry a Choice Scarf",
+        description:
+          `A Choice Scarf can help transformed Ditto move first and use ` +
+          `${formatName(winner.name)}'s own offensive power against it.`
+      }
+    ];
+  }
+
+  if (name === "shedinja") {
+    return [
+      {
+        title: "Exploit Wonder Guard",
+        description:
+          `Shedinja can ignore attacks that are not super effective when ` +
+          `Wonder Guard is active, so its extremely low HP does not tell ` +
+          `the whole story.`
+      },
+      {
+        title: "Remove passive damage risks",
+        description:
+          `Entry hazards, weather, status and certain abilities can defeat ` +
+          `Shedinja immediately. Team support must remove those threats.`
+      },
+      {
+        title: "Choose the matchup carefully",
+        description:
+          `Shedinja can win if ${formatName(winner.name)} lacks a move ` +
+          `capable of bypassing Wonder Guard, but it should not remain in ` +
+          `against a known super-effective attack.`
+      }
+    ];
+  }
+
+  return [];
+}
+
+function createConfettiHTML(colour) {
+  const colours = [
+    colour,
+    "#facc15",
+    "#ffffff",
+    "#22c55e",
+    "#60a5fa",
+    "#f472b6"
+  ];
+
+  return `
+    <div class="battle-confetti" aria-hidden="true">
+      ${Array.from({ length: 22 }, (_, index) => {
+        const left = 4 + ((index * 17) % 92);
+        const delay = (index % 8) * 0.12;
+        const duration = 2.2 + (index % 5) * 0.28;
+        const confettiColour = colours[index % colours.length];
+
+        return `
+          <i
+            style="
+              --confetti-left:${left}%;
+              --confetti-delay:${delay}s;
+              --confetti-duration:${duration}s;
+              --confetti-colour:${confettiColour};
+              --confetti-rotation:${45 + index * 31}deg;
+            "
+          ></i>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+function replayBattleAnimation() {
+  const battleResult =
+    elements.compareContent.querySelector("#battleResult");
+
+  if (!battleResult) {
+    return;
+  }
+
+  battleResult.classList.remove("battle-result--visible");
+
+  void battleResult.offsetWidth;
+
+  requestAnimationFrame(() => {
+    battleResult.classList.add("battle-result--visible");
+  });
 }
 
 function flattenEvolutionChain(chain) {
